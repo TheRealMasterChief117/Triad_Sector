@@ -37,7 +37,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     // public event Action<string>? OnRenameShip; // Triad: removed with the footer Rename
     // Triad: drydock tab. Store carries only the berth to land in, because the server resolves the
     // ship from the card in the slot; retrieve carries the id of the row that was clicked.
-    public event Action<int?>? OnStore;
+    public event Action<int?, bool>? OnStore;
     public event Action<Guid>? OnRetrieve;
     public event Action<string>? OnBuyBerth;
     public event Action<int>? OnSellBerth;
@@ -620,6 +620,12 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         OnRetrieve?.Invoke(shipId);
     }
 
+    private void TryStore(int shipId, bool clean)
+    {
+        BeginStoreFeedback();
+        OnStore?.Invoke(shipId, clean);
+    }
+
     /// <summary>
     ///     Populates the list engines that will actually be shown, using the current filters.
     /// </summary>
@@ -864,6 +870,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             row.StoreButton.Text = Loc.GetString(label);
             row.StoreButton.Disabled = !fits || !_validId || _store.Active || _reclaiming == null && _lastDeedShip is { Docked: false };
             row.StoreButton.ToolTip = _incoming.ContainsKey(row.BerthId) ? Loc.GetString("shipyard-console-store-takes-landing") : null;
+
+            row.CleanButton.Visible = !row.StoreButton.Disabled;
         }
     }
 
@@ -994,8 +1002,18 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
                     return;
                 }
 
-                BeginStoreFeedback();
-                OnStore?.Invoke(berthId);
+                TryStore(berthId, false);
+            };
+
+            row.CleanButton.OnPressed += _ =>
+            {
+                if (_store.Active)
+                    return;
+
+                if (_reclaiming != null)
+                    return;
+
+                OpenCleanConfirmPrompt(berthId, _lastDeedShip?.Name ?? "this ship");
             };
 
             // A flat button with no style class around the row, as a dropdown entry is, so nothing
@@ -1321,6 +1339,19 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             () => TryRetrieve(shipId));
 
         prompt.OnClose += () => RetrieveButton.Disabled = _retrieve.Active || _operationRunning;
+        prompt.OpenCentered();
+
+        _openPrompts.Add(prompt);
+    }
+
+    private void OpenCleanConfirmPrompt(int shipId, string shipName)
+    {
+        var prompt = new DrydockConfirmPrompt(
+            Loc.GetString("shipyard-console-clean-confirm-title", ("ship", shipName)),
+            Loc.GetString("shipyard-console-clean-confirm-body", ("ship", shipName)),
+            Loc.GetString("shipyard-console-clean-confirm-button", ("ship", shipName)),
+            () => TryStore(shipId, clean: true));
+
         prompt.OpenCentered();
 
         _openPrompts.Add(prompt);

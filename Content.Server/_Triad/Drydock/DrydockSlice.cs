@@ -533,6 +533,8 @@ public sealed class DrydockStoreContext
 
     public Entity<ShipyardConsoleComponent>? ConsoleUid;
 
+    public bool Clean = false;
+
     /// <summary>
     /// How many occupants the impound moved off, summed across all three gates because somebody can
     /// board between them. Copied onto <see cref="DrydockRevisionRequest.Evicted"/> when the hull

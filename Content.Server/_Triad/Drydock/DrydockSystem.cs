@@ -163,6 +163,12 @@ public sealed partial class DrydockSystem : EntitySystem
     /// <param name="ownerUid">
     /// The uid of the owner of the ship.
     /// </param>
+    /// <param name="shipyardConsole">
+    /// The shipyard console where this operation originated from, if any.
+    /// </param>
+    /// <param name="clean">
+    /// Whether this ship should be cleaned or not before storing. Cleaning removing all loose items (items not in containers)
+    /// </param>
     public async Task<(DrydockStoreResult Result, Guid? ShipId)> TryStoreShip(
         EntityUid gridUid,
         Guid ownerUserId,
@@ -173,7 +179,8 @@ public sealed partial class DrydockSystem : EntitySystem
         DrydockImpound? impound = null,
         bool inline = false,
         EntityUid? ownerUid = null,
-        Entity<ShipyardConsoleComponent>? shipyardConsole = null)
+        Entity<ShipyardConsoleComponent>? shipyardConsole = null,
+        bool clean = false)
     {
         if (!DrydockWritable)
             return (DrydockStoreResult.Disabled, null);
@@ -209,6 +216,7 @@ public sealed partial class DrydockSystem : EntitySystem
             GridUid = gridUid,
             OwnerUserId = ownerUserId,
             ConsoleUid = shipyardConsole,
+            Clean = clean,
             RoundId = roundId,
             BerthId = berthId,
             StationUid = stationUid ?? _station.GetOwningStation(gridUid) ?? EntityUid.Invalid,
@@ -1300,6 +1308,31 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
+    /// Deletes every entity aboard that may not go away with the ship, containers and contents, unless that entity has a valid contraband permit.
+    /// <summary>
+    private async Task PurgeItemsInCleaningProcess(DrydockStoreContext ctx, IDrydockSlice slice)
+    {
+        var toClear = new List<EntityUid>();
+
+        // One walk for both rules. A permitted item is judged by its permit alone, whichever way
+        // that goes; anything else that is marked goes.
+        foreach (var uid in _fidelity.GridTreeList(ctx.GridUid))
+        {
+            if ()
+        }
+
+        await StoreSweep(ctx, slice, DrydockPhase.Purge, toClear, uid =>
+        {
+            // A container purged earlier in the list takes its contents with it.
+            if (TerminatingOrDeleted(uid))
+                return;
+
+            Del(uid);
+        });
+    }
+
+
+    /// <summary>
     /// Delete xeno artifacts. This ejects any contents the artifact may have and turns it into fragments.
     /// <summary>
     private async Task PurgeArtifactsSliced(DrydockStoreContext ctx, IDrydockSlice slice)
@@ -1339,7 +1372,6 @@ public sealed partial class DrydockSystem : EntitySystem
             }
         }
 
-        var count = 0;
         await StoreSweep(ctx, slice, DrydockPhase.Purge, artifacts, uid =>
         {
             // A container purged earlier in the list takes its contents with it.
@@ -1347,7 +1379,6 @@ public sealed partial class DrydockSystem : EntitySystem
                 return;
 
             Del(uid);
-            count++;
         });
     }
 

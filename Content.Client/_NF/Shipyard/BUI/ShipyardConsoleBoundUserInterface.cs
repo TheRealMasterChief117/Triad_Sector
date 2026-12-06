@@ -57,7 +57,7 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
         // _menu.OnRenameShip += RenameShip; // Triad: removed with the footer Rename
         // Triad: drydock tab
         _menu.LocalUserId = _player.LocalSession?.UserId.UserId;
-        _menu.OnStore += berthId => SendMessage(new ShipyardConsoleStoreMessage(berthId));
+        _menu.OnStore += (berthId, clean) => SendMessage(new ShipyardConsoleStoreMessage(berthId, clean));
         _menu.OnRetrieve += shipId => SendMessage(new ShipyardConsoleRetrieveMessage(shipId));
         _menu.OnImport += ImportLegacyShip; // Triad: legacy import
 

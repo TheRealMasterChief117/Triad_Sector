@@ -13,13 +13,15 @@ shipyard-console-tab-drydock = Drydock
 shipyard-console-retrieve-button = Retrieve
 
 shipyard-console-store-button = Store
+shipyard-console-clean-button = Clean & store
 
 shipyard-console-store-reclaim-button = Store reclaim
 shipyard-console-store-no-fit-button = No berth fits
 
 shipyard-console-store-item = #{$berth} {$class}
 shipyard-console-store-too-small = Too small
-shipyard-console-store-takes-landing = Takes the berth the offer below lands in.
+shipyard-console-store-takes-landing = Accept the transfer offer into this slot.
+shipyard-console-store-clean-tooltip = Store this ship and have it cleaned of loose items at the drydock.
 shipyard-console-lockout-title = ACCESS DENIED
 shipyard-console-lockout-subtitle = BIOMETRIC MISMATCH
 shipyard-console-lockout-body = This card is registered to another operator.
@@ -115,6 +117,10 @@ shipyard-console-move-title = Move {$ship}
 shipyard-console-move-button = Move
 shipyard-console-move-item = Berth {$berth}
 shipyard-console-prompt-cancel = Cancel
+
+shipyard-console-clean-confirm-title = Cleaning confirmation for {$ship}
+shipyard-console-clean-confirm-body = Are you sure you want to clean {$ship}? Your ship will be cleared of any loose items or hazards when it arrives at the drydock. [color=red]All loose items are sold, with you receiving 75 percent of the sell value. This request canot be undone when it is made.[/color] [bold]There are no extra fees to cleaning a ship.[/bold].
+shipyard-console-clean-confirm-button = Clean {$ship}
 
 shipyard-console-tax-confirm-title = Tax for {$ship}
 shipyard-console-tax-confirm-body = {$ship} has been taxed for [bold]{$fee}[/bold]. In order to retrieve this ship, you must pay the tax fee. [color=yellow]Reminder: Future retrieves [bold]during this cycle[/bold] are not taxed.[/color]

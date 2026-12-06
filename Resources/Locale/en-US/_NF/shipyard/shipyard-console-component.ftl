@@ -39,17 +39,12 @@ shipyard-console-menu-engine-label = Engine:{" "}
 
 shipyard-console-purchase-available = Purchase
 shipyard-console-guidebook = Manual
-# Triad: removed with the Unassign button. confirm-unassign stays: Sell and the vessel rows still read it.
-# shipyard-console-unassign-deed = Unassign
-# shipyard-console-deed-unassigned = Deed unassigned from ID card successfully.
 shipyard-console-confirm-unassign = Are you sure?
-# Triad: the footer sale button for a hull issued on a voucher (its Sell label is shipyard-console-sell-button, further down)
+
 shipyard-console-return-button = Return Vessel
 shipyard-console-return-confirm = Burn voucher?
-shipyard-console-return-tooltip = Hands the vessel back for nothing. The voucher is used up.
-# Triad: a ghost or admin ghost pressing a shipyard console
-shipyard-console-ghost-refused = Ghosts can't use shipyard consoles. Admins act on ships through drydockadmin.
-# shipyard-console-unassign-cooldown = Wait {$minutes} minute(s) before unassigning another deed.
+shipyard-console-return-tooltip = Returns the ship and destroys the voucher.
+shipyard-console-ghost-refused = Ghosts cannot use shipyard consoles.
 
 # Keep these in enum order for ease of validation.
 shipyard-console-category-All = All

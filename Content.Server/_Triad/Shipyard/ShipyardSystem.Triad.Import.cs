@@ -37,6 +37,7 @@ public sealed partial class ShipyardSystem
     /// import list on the drydock tab, never as a per-file verdict, so a modified client cannot use
     /// this to ask which of a pile of forgeries would pass.
     /// </summary>
+    [SubscribeLocalEvent]
     private void OnImportManifestMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleImportManifestMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -121,6 +122,7 @@ public sealed partial class ShipyardSystem
         RefreshDrydockUi(uid, component, player, uiKey);
     }
 
+    [SubscribeLocalEvent]
     private async void OnImportMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleImportMessage args)
     {
         if (args.Actor is not { Valid: true } player)

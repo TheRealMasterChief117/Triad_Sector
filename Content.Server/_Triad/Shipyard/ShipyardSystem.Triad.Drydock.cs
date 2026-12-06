@@ -146,6 +146,7 @@ public sealed partial class ShipyardSystem
     /// vessel, so a failure to pay here is a race and not the ordinary case; a new owner is never
     /// left without a berth over it, they get one granted and the shortfall is logged.
     /// </summary>
+    [SubscribeLocalEvent]
     private void OnShuttlePurchased(ShipyardShuttlePurchaseEvent ev)
     {
         if (!_configManager.GetCVar(TriadCCVars.DrydockEnabled))
@@ -222,13 +223,14 @@ public sealed partial class ShipyardSystem
     // message subscription needs, with the exception logged there rather than escaping to the
     // synchronization context. A database fault is a logged refusal, never an unhandled throw, and
     // the pressing player reads a one-line failure in chat.
+    [SubscribeLocalEvent]
     private void OnStoreMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleStoreMessage args)
     {
         if (args.Actor is not { Valid: true } player)
             return;
 
         var uiKey = (ShipyardConsoleUiKey)args.UiKey;
-        RunDrydockVerb(uid, player, DrydockConsoleVerb.Store, "store from console", () => TryDrydockStore(uid, component, player, uiKey, args.BerthId), onFailure: () =>
+        RunDrydockVerb(uid, player, DrydockConsoleVerb.Store, "store from console", () => TryDrydockStore(uid, component, player, uiKey, args.BerthId, args.Clean), onFailure: () =>
         {
             // Before the refresh, not after: the refresh is what publishes the cached percentage,
             // and a throw from anywhere the pipeline's own finally does not cover would leave the
@@ -238,6 +240,7 @@ public sealed partial class ShipyardSystem
         });
     }
 
+    [SubscribeLocalEvent]
     private void OnRetrieveMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleRetrieveMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -251,6 +254,7 @@ public sealed partial class ShipyardSystem
         });
     }
 
+    [SubscribeLocalEvent]
     private void OnBuyBerthMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleBuyBerthMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -259,6 +263,7 @@ public sealed partial class ShipyardSystem
         RunDrydockVerb(uid, player, DrydockConsoleVerb.BuyBerth, "berth purchase at", () => TryBuyBerth(uid, component, player, args.SizeClass, (ShipyardConsoleUiKey)args.UiKey));
     }
 
+    [SubscribeLocalEvent]
     private void OnSellBerthMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleSellBerthMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -267,6 +272,7 @@ public sealed partial class ShipyardSystem
         RunDrydockVerb(uid, player, DrydockConsoleVerb.SellBerth, "berth sale at", () => TrySellBerth(uid, component, player, args.BerthId, (ShipyardConsoleUiKey)args.UiKey));
     }
 
+    [SubscribeLocalEvent]
     private void OnUpgradeBerthMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleUpgradeBerthMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -275,6 +281,7 @@ public sealed partial class ShipyardSystem
         RunDrydockVerb(uid, player, DrydockConsoleVerb.UpgradeBerth, "berth upgrade at", () => TryUpgradeBerth(uid, component, player, args.BerthId, (ShipyardConsoleUiKey)args.UiKey));
     }
 
+    [SubscribeLocalEvent]
     private void OnOfferTransferMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleOfferTransferMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -283,6 +290,7 @@ public sealed partial class ShipyardSystem
         RunDrydockVerb(uid, player, DrydockConsoleVerb.OfferTransfer, "transfer offer at", () => TryOfferTransfer(uid, component, player, args.ShipId, args.RecipientUserId, (ShipyardConsoleUiKey)args.UiKey));
     }
 
+    [SubscribeLocalEvent]
     private void OnCancelTransferMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleCancelTransferMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -291,6 +299,7 @@ public sealed partial class ShipyardSystem
         RunDrydockVerb(uid, player, DrydockConsoleVerb.CancelTransfer, "transfer cancel at", () => TryCancelTransfer(uid, component, player, args.TransferId, (ShipyardConsoleUiKey)args.UiKey));
     }
 
+    [SubscribeLocalEvent]
     private void OnDeclineTransferMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleDeclineTransferMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -299,6 +308,7 @@ public sealed partial class ShipyardSystem
         RunDrydockVerb(uid, player, DrydockConsoleVerb.DeclineTransfer, "transfer decline at", () => TryDeclineTransfer(uid, component, player, args.TransferId, (ShipyardConsoleUiKey)args.UiKey));
     }
 
+    [SubscribeLocalEvent]
     private void OnSellStoredShipMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleSellStoredShipMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -307,6 +317,7 @@ public sealed partial class ShipyardSystem
         RunDrydockVerb(uid, player, DrydockConsoleVerb.Sell, $"sale of {args.ShipId} at", () => TrySellStoredShip(uid, component, player, args.ShipId, args.TypedName, (ShipyardConsoleUiKey)args.UiKey));
     }
 
+    [SubscribeLocalEvent]
     private void OnRenameStoredShipMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleRenameStoredShipMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -315,6 +326,7 @@ public sealed partial class ShipyardSystem
         RunDrydockVerb(uid, player, DrydockConsoleVerb.Rename, $"rename of {args.ShipId} at", () => TryRenameStoredShip(uid, component, player, args.ShipId, args.NewName, (ShipyardConsoleUiKey)args.UiKey));
     }
 
+    [SubscribeLocalEvent]
     private void OnMoveStoredShipMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleMoveStoredShipMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -323,6 +335,7 @@ public sealed partial class ShipyardSystem
         RunDrydockVerb(uid, player, DrydockConsoleVerb.Move, $"move of {args.ShipId} at", () => TryMoveStoredShip(uid, component, player, args.ShipId, args.BerthId, (ShipyardConsoleUiKey)args.UiKey));
     }
 
+    [SubscribeLocalEvent]
     private void OnAcceptTransferMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleAcceptTransferMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -331,6 +344,7 @@ public sealed partial class ShipyardSystem
         RunDrydockVerb(uid, player, DrydockConsoleVerb.AcceptTransfer, "transfer accept at", () => TryAcceptTransfer(uid, component, player, args.TransferId, (ShipyardConsoleUiKey)args.UiKey));
     }
 
+    [SubscribeLocalEvent]
     private void OnRedeemImpoundMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleRedeemImpoundMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -339,6 +353,7 @@ public sealed partial class ShipyardSystem
         RunDrydockVerb(uid, player, DrydockConsoleVerb.Reclaim, $"reclaim of {args.ShipId} at", () => TryRedeemImpound(uid, component, player, args.ShipId, args.BerthId, (ShipyardConsoleUiKey)args.UiKey));
     }
 
+    [SubscribeLocalEvent]
     private void OnAbandonShipMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleAbandonShipMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -347,6 +362,7 @@ public sealed partial class ShipyardSystem
         RunDrydockVerb(uid, player, DrydockConsoleVerb.Abandon, $"abandon of {args.ShipId} at", () => TryAbandonShip(uid, component, player, args.ShipId, args.TypedName, (ShipyardConsoleUiKey)args.UiKey));
     }
 
+    [SubscribeLocalEvent]
     private void OnReissueDeedMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleReissueDeedMessage args)
     {
         if (args.Actor is not { Valid: true } player)
@@ -1258,7 +1274,7 @@ public sealed partial class ShipyardSystem
     /// exception: it is named rather than swallowed, because the pipeline that would have named it
     /// is the one holding the hull.</para>
     /// </summary>
-    internal async Task<(DrydockStoreResult Result, Guid? ShipId)?> TryDrydockStore(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, ShipyardConsoleUiKey uiKey, int? berthId = null)
+    internal async Task<(DrydockStoreResult Result, Guid? ShipId)?> TryDrydockStore(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, ShipyardConsoleUiKey uiKey, int? berthId = null, bool clean = false)
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.Store;
 
@@ -1347,7 +1363,7 @@ public sealed partial class ShipyardSystem
         (DrydockStoreResult Result, Guid? ShipId) result;
         try
         {
-            result = await _drydock.TryStoreShip(shuttleUid, ownership.OwnerUserId.UserId, DrydockRoundId, berthId, station, onProgress, ownerUid: player, shipyardConsole: (uid, component));
+            result = await _drydock.TryStoreShip(shuttleUid, ownership.OwnerUserId.UserId, DrydockRoundId, berthId, station, onProgress, ownerUid: player, shipyardConsole: (uid, component), clean: clean);
         }
         finally
         {

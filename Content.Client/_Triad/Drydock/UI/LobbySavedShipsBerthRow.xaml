@@ -32,20 +32,6 @@
                 HorizontalExpand="True"
                 Visible="False" />
         </BoxContainer>
-        <controls:ConfirmButton Name="StoreButton"
-            Access="Public"
-            Text="{Loc 'shipyard-console-store-button'}"
-            StyleClasses="ButtonSquare"
-            MinWidth="90"
-            Margin="0 0 8 0"
-            Visible="False" />
-        <Button Name="CancelButton"
-            Access="Public"
-            Text="{Loc 'shipyard-console-transfer-cancel-button'}"
-            StyleClasses="ButtonSquare"
-            MinWidth="90"
-            Margin="0 0 8 0"
-            Visible="False" />
         <ui:DrydockMenuButton Name="MenuButton"
             Access="Public"
             Text="···"

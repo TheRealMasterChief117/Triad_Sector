@@ -29,7 +29,7 @@
   minPlayers: 0
   stations:
     Odenta:
-      stationProto: StandardTriadExpedVesselel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Odenta MIL{1}'

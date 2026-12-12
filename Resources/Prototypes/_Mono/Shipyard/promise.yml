@@ -27,7 +27,7 @@
   minPlayers: 0
   stations:
     Promise:
-      stationProto: StandardTriadExpedVesselel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Promise MED{1}'

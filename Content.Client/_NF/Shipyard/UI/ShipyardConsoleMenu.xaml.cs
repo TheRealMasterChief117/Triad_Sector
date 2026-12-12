@@ -863,7 +863,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             row.StoreButton.Disabled = !fits || !_validId || _store.Active || _reclaiming == null && _lastDeedShip is { Docked: false };
             row.StoreButton.ToolTip = _incoming.ContainsKey(row.BerthId) ? Loc.GetString("shipyard-console-store-takes-landing") : null;
 
-            row.CleanButton.Visible = !row.StoreButton.Disabled && row.StoreButton.Visible;
+            // Show the clean button if this is a clean store. Reclaiming an impound should not show this button.
+            row.CleanButton.Visible = !row.StoreButton.Disabled && row.StoreButton.Visible && _reclaiming == null;
         }
     }
 

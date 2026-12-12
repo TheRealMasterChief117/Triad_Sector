@@ -26,7 +26,7 @@
   minPlayers: 0
   stations:
     Piva:
-      stationProto: StandardTriadExpedVesselel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Piva CIV{1}'

@@ -27,7 +27,7 @@
   minPlayers: 0
   stations:
     Leaf:
-      stationProto: StandardTriadExpedVesselel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Leaf MED{1}'

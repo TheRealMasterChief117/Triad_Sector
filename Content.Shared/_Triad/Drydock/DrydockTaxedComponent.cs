@@ -28,6 +28,9 @@ public sealed partial class DrydockTaxedComponent : Component
     public string TaxId = "Default";
 
     [DataField]
+    public bool CheckSolutionContainer = false;
+
+    [DataField]
     public DrydockTaxType TaxType = DrydockTaxType.Default;
 }
 
@@ -38,5 +41,7 @@ public enum DrydockTaxType : byte
     HazardousMaterial = 2,
     DangerousPowerSource = 3,
     ArmorDensity = 4,
-    Explosive = 5
+    Explosive = 5,
+    UnsafeChemStorage = 6,
+    SlippingHazard = 7
 }

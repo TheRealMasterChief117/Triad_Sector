@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Content.Server._Mono.Shuttles.Components;
 using Content.Server._NF.Shipyard.Systems;
 using Content.Server._Triad.ContrabandPermit;
+using Content.Server._NF.Bank;
 using Content.Server._NF.Station.Components;
 using Content.Server.NodeContainer.Nodes;
 using Content.Server.Nuke;
@@ -31,6 +32,7 @@ using Content.Shared.Singularity.Components;
 using Content.Shared.Station.Components;
 using Content.Shared.Store.Components;
 using Robust.Shared.Configuration;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.EntitySerialization;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.Map.Components;
@@ -40,9 +42,8 @@ using Robust.Shared.Serialization.Markdown.Mapping;
 using Robust.Shared.Utility;
 using YamlDotNet.Core;
 using YamlDotNet.Core.Events;
-using YamlDotNet.RepresentationModel;
 using Content.Shared.Xenoarchaeology.Artifact.Components;
-using Content.Shared.Storage.EntitySystems;
+using Content.Shared._WF.SafetyDepositBox.Components;
 using Content.Shared.Storage;
 using Robust.Shared.Random;
 using Content.Server.Stack;
@@ -54,10 +55,16 @@ using Robust.Shared.Player;
 using Content.Shared.Mind;
 using Content.Shared._NF.Shipyard.Components;
 using Content.Shared._Triad.Drydock;
-using Robust.Server.Audio;
 using Content.Shared.Paper;
 using Content.Server._Triad.Timing;
+using Content.Server.Cargo.Systems;
+using Content.Server.Construction.Components;
+using Content.Server.Power.Components;
 using Content.Server.RoundEnd;
+using Content.Shared.Atmos.Piping.Unary.Components;
+using Content.Shared.Fluids.Components;
+using Content.Shared.Tag;
+using Robust.Shared.Physics;
 
 namespace Content.Server._Triad.Drydock;
 
@@ -84,14 +91,16 @@ public sealed partial class DrydockSystem : EntitySystem
     [Dependency] private RoundEndSystem _roundEndSystem = default!;
     [Dependency] private DrydockStore _store = default!;
     [Dependency] private DrydockFidelitySystem _fidelity = default!;
+    [Dependency] private BankSystem _bank = default!;
     [Dependency] private MapLoaderSystem _mapLoader = default!;
     [Dependency] private ShipSizeSystem _shipSize = default!;
     [Dependency] private ShipyardSystem _shipyard = default!;
-    [Dependency] private SharedStorageSystem _storage = default!;
+    [Dependency] private PricingSystem _pricing = default!;
     [Dependency] private SharedMindSystem _mind = default!;
     [Dependency] private StackSystem _stack = default!;
     [Dependency] private DockingSystem _docking = default!;
     [Dependency] private StationSystem _station = default!;
+    [Dependency] private TagSystem _tag = default!;
     [Dependency] private ContrabandPermitSystem _contrabandPermit = default!;
 
     /// <summary>
@@ -105,6 +114,27 @@ public sealed partial class DrydockSystem : EntitySystem
         typeof(ShuttleConsoleJobSlotsComponent),
         typeof(ShipGuestAccessComponent),
     };
+
+    /// <summary>
+    /// Entities with these components should never be deleted during a ship cleaning.
+    /// </summary>
+    private static readonly Type[] KeepOnShipCleanList =
+    {
+        typeof(MachineComponent),
+        typeof(ShipRepairableComponent),
+        typeof(ContrabandPermitItemComponent),
+        typeof(ComputerComponent),
+        typeof(PowerSupplierComponent),
+        typeof(GasCanisterComponent),
+        typeof(SafetyDepositStoredComponent),
+    };
+
+    private static readonly SerializationOptions DrydockSerializationOptions = SerializationOptions.Default with
+    {
+        MissingEntityBehaviour = MissingEntityBehaviour.Ignore,
+    };
+
+    private static readonly ProtoId<TagPrototype> StructureTag = "Structure";
 
     // These are worse than an artifact crusher on average to not obsolete the machine.
     private const int MinPurgedArtifactFragments = 1;
@@ -374,6 +404,25 @@ public sealed partial class DrydockSystem : EntitySystem
 
             await PurgeSavingContrabandSliced(ctx, slice);
             await PurgeArtifactsSliced(ctx, slice);
+
+            var (cleanedItemsSaleRaw, purgedCount) = await PurgeItemsInCleaningProcess(ctx, slice);
+
+            if (cleanedItemsSaleRaw > 0 && ctx.ConsoleUid is { } consoleEnt && ownerUid != null)
+            {
+                var taxRate = consoleEnt.Comp.CleanSaleTaxCoefficient;
+                var cleanTax = (int)(cleanedItemsSaleRaw * taxRate);
+                _shipyard.RouteDrydockTaxToAccount(cleanTax);
+
+                var netSale = cleanedItemsSaleRaw - cleanTax;
+                _bank.TryBankDeposit(ownerUid.Value, netSale);
+
+                var popupText = Loc.GetString("shipyard-console-clean-sale-payment",
+                    ("amount", cleanTax),
+                    ("count", purgedCount),
+                    ("tax", taxRate));
+                _shipyard.ConsolePopup(ownerUid.Value, popupText);
+            }
+
             MarkPhase(DrydockPhase.Purge);
 
             await slice.Begin(DrydockPhase.Appraise, 0);
@@ -418,7 +467,6 @@ public sealed partial class DrydockSystem : EntitySystem
 
             RemComp<FTLComponent>(gridUid);
 
-            var saveOptions = new SerializationOptions { MissingEntityBehaviour = MissingEntityBehaviour.Ignore };
             MarkPhase(DrydockPhase.Prepare);
 
             string yaml;
@@ -426,7 +474,7 @@ public sealed partial class DrydockSystem : EntitySystem
             if (_cfg.GetCVar(TriadCCVars.DrydockSlicedSerialize) && !ctx.Inline)
             {
                 // Opens its own phase, because it knows the entity count and the bar wants it.
-                var sliced = await SerializeGridSliced(ctx, slice, saveOptions);
+                var sliced = await SerializeGridSliced(ctx, slice, DrydockSerializationOptions);
                 GuardStoreResume(ctx);
 
                 if (sliced == null)
@@ -440,7 +488,7 @@ public sealed partial class DrydockSystem : EntitySystem
                 GuardStoreResume(ctx);
 
                 using var writer = new StringWriter();
-                if (!_mapLoader.TrySaveGrid(gridUid, writer, saveOptions))
+                if (!_mapLoader.TrySaveGrid(gridUid, writer, DrydockSerializationOptions))
                     return new DrydockStoreOutcome(DrydockStoreResult.SerializeFailed, null);
 
                 yaml = writer.ToString();
@@ -1262,7 +1310,7 @@ public sealed partial class DrydockSystem : EntitySystem
 
     /// <summary>
     /// Deletes every entity aboard that may not go away with the ship, containers and contents, unless that entity has a valid contraband permit.
-    /// <summary>
+    /// </summary>
     private async Task PurgeSavingContrabandSliced(DrydockStoreContext ctx, IDrydockSlice slice)
     {
         var doomed = new List<EntityUid>();
@@ -1309,16 +1357,26 @@ public sealed partial class DrydockSystem : EntitySystem
 
     /// <summary>
     /// Deletes every entity aboard that may not go away with the ship, containers and contents, unless that entity has a valid contraband permit.
-    /// <summary>
-    private async Task PurgeItemsInCleaningProcess(DrydockStoreContext ctx, IDrydockSlice slice)
+    /// Returns the sale price of all the entities deleted.
+    /// </summary>
+    private async Task<(int SalePrice, int PurgedCount)> PurgeItemsInCleaningProcess(DrydockStoreContext ctx, IDrydockSlice slice)
     {
+        if (!ctx.Clean)
+            return (0, 0);
+
         var toClear = new List<EntityUid>();
 
-        // One walk for both rules. A permitted item is judged by its permit alone, whichever way
-        // that goes; anything else that is marked goes.
+        var soldItemsPrice = 0;
+        var purgedCount = 0;
         foreach (var uid in _fidelity.GridTreeList(ctx.GridUid))
         {
-            if ()
+            if (!ShouldCleanItem(uid) || ctx.GridUid == uid)
+                continue;
+
+            // Don't include contents because all items are enumerated
+            soldItemsPrice += (int)_pricing.GetPrice(uid, false);
+            toClear.Add(uid);
+            purgedCount++;
         }
 
         await StoreSweep(ctx, slice, DrydockPhase.Purge, toClear, uid =>
@@ -1329,12 +1387,45 @@ public sealed partial class DrydockSystem : EntitySystem
 
             Del(uid);
         });
+
+        return (soldItemsPrice, purgedCount);
     }
 
+    private bool ShouldCleanItem(EntityUid uid)
+    {
+        if (TerminatingOrDeleted(uid))
+            return false;
+
+        // Puddles will die
+        if (HasComp<PuddleComponent>(uid))
+            return true;
+
+        var xform = Transform(uid);
+        if (xform.Anchored)
+            return false;
+
+        foreach (var compType in KeepOnShipCleanList)
+        {
+            if (HasComp(uid, compType))
+                return false;
+        }
+
+        var inContainer = _containers.IsEntityInContainer(uid);
+        if (inContainer)
+            return false;
+
+        if (TryComp<PhysicsComponent>(uid, out var physics) && physics.BodyType == BodyType.Static)
+            return false;
+
+        if (_tag.HasTag(uid, StructureTag))
+            return false;
+
+        return true;
+    }
 
     /// <summary>
     /// Delete xeno artifacts. This ejects any contents the artifact may have and turns it into fragments.
-    /// <summary>
+    /// </summary>
     private async Task PurgeArtifactsSliced(DrydockStoreContext ctx, IDrydockSlice slice)
     {
         var artifacts = new List<EntityUid>();

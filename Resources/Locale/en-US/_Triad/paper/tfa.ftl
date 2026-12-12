@@ -25,6 +25,8 @@ tfa-paper-ship-tax-type-HazardousMaterial = Hazardous Materials
 tfa-paper-ship-tax-type-DangerousPowerSource = Dangerous Power Sources
 tfa-paper-ship-tax-type-ArmorDensity = Armor Density
 tfa-paper-ship-tax-type-Explosive = Explosives
+tfa-paper-ship-tax-type-UnsafeChemStorage = Unsafe Chemical Storage
+tfa-paper-ship-tax-type-SlippingHazard = Slipping Hazard
 
 tfa-paper-ship-tax-next-retrieve = [color=darkred]You owe {$total} in taxes on the next retrieval of {$ship}.[/color]
 tfa-paper-ship-tax-next-cycle = [color=yellow]You owe {$total} in taxes on the next retrieval of {$ship} after {$date}.[/color]

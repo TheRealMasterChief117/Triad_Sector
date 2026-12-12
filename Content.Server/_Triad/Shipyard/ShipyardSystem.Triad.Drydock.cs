@@ -25,6 +25,7 @@ using Content.Shared._Triad.Drydock;
 using Content.Shared._Triad.Shipyard.Save;
 using Content.Shared._Triad.ShipSize;
 using Content.Shared.Access.Components;
+using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Database;
 using Content.Shared.Forensics.Components;
 using Content.Shared.Preferences;
@@ -32,6 +33,7 @@ using Content.Shared.Shuttles.Components;
 using Content.Shared.StationRecords;
 using Content.Server.StationEvents.Components;
 using Content.Server.StationRecords;
+using Content.Shared.Chemistry.Components.SolutionManager;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
@@ -45,6 +47,7 @@ public sealed partial class ShipyardSystem
     [Dependency] private DrydockSystem _drydock = default!;
     [Dependency] private DrydockStore _drydockStore = default!;
     [Dependency] private ShipSizeSystem _drydockSizes = default!;
+    [Dependency] private SharedSolutionContainerSystem _solutionContainer = default!;
 
     [Dependency] private EntityQuery<DrydockTaxedComponent> _drydockTaxedQuery = default!;
     [Dependency] private EntityQuery<StackComponent> _stackQuery = default!;
@@ -106,7 +109,7 @@ public sealed partial class ShipyardSystem
     /// <summary>
     /// This method gives the given accounts the the taxed fee. The tax is split evenly between all sector accounts
     /// </summary>
-    private void RouteDrydockTaxToAccountsEvenly(IEnumerable<SectorBankAccount> accounts, int taxed)
+    public void RouteDrydockTaxToAccountsEvenly(IEnumerable<SectorBankAccount> accounts, int taxed)
     {
         var count = accounts.Count();
         if (count <= 0)
@@ -122,7 +125,7 @@ public sealed partial class ShipyardSystem
         }
     }
 
-    private void RouteDrydockTaxToAccount(int tax, SectorBankAccount account = SectorBankAccount.Frontier)
+    public void RouteDrydockTaxToAccount(int tax, SectorBankAccount account = SectorBankAccount.Frontier)
     {
         if (tax > 0)
             _bank.TrySectorDeposit(account, tax, LedgerEntryType.ShipyardTax);
@@ -1953,8 +1956,43 @@ public sealed partial class ShipyardSystem
 
             if (taxList.TryGetValue(taxedComp.TaxType, out var taxInfo))
                 taxList[taxedComp.TaxType] = (taxInfo.ItemAmount + stackAmount, taxInfo.TotalTax + value);
-            else
+            else if (value > 0)
                 taxList[taxedComp.TaxType] = (stackAmount, value);
+
+            // Check solutions (i.e. puddles)
+            if (taxedComp.CheckSolutionContainer && TryComp<SolutionContainerManagerComponent>(ent, out var solutionComp))
+            {
+                foreach (var (_, soln) in _solutionContainer.EnumerateSolutions((ent, solutionComp)))
+                {
+                    var solution = soln.Comp.Solution;
+                    foreach (var (reagent, quanity) in solution.Contents)
+                    {
+                        if (!_prototypeManager.TryIndex(reagent.Prototype, out var reagentProto))
+                            continue;
+
+                        if (reagentProto.DrydockTaxFeePerUnit == null)
+                            continue;
+
+                        if (quanity < reagentProto.DrydockTaxMinQuantity)
+                            continue;
+
+                        var reagentFee = reagentProto.DrydockTaxFeePerUnit.Value * quanity.Int();
+
+                        if (taxList.TryGetValue(reagentProto.DrydockTaxType, out var reagentTaxInfo))
+                        {
+                            // Cap the final tax fee
+                            var finalReagentFee = Math.Min(reagentTaxInfo.TotalTax + reagentFee, reagentProto.DrydockMaxTaxFee);
+                            taxList[reagentProto.DrydockTaxType] = (reagentTaxInfo.ItemAmount + 1, finalReagentFee);
+                        }
+                        else
+                        {
+                            taxList[reagentProto.DrydockTaxType] = (1, reagentFee);
+                        }
+
+                        value += reagentFee;
+                    }
+                }
+            }
 
             taxed += value;
         }

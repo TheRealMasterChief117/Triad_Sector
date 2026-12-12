@@ -6,7 +6,7 @@ using Content.Shared.Paper;
 
 namespace Content.Shared._NF.Shipyard.Components;
 
-public sealed partial class ShipyardConsoleComponent : Component
+public sealed partial class ShipyardConsoleComponent
 {
     /// <summary>
     /// Who may use this console's drydock. Named for the ship saving it once gated.
@@ -26,6 +26,14 @@ public sealed partial class ShipyardConsoleComponent : Component
     [DataField]
     public LocId TaxReportLoc = "tfa-paper-ship-tax-text";
 
+    /// <summary>
+    /// The percentage of the sale of the cleaned items that is taken as tax.
+    /// The "cleaned items" are items that are deleted during a ship cleaning operation.
+    /// 0.35 = 35% tax
+    /// </summary>
+    [DataField]
+    public float CleanSaleTaxCoefficient = 0.35f;
+
     [DataField]
     public SoundSpecifier TaxReportPrintSound = new SoundPathSpecifier("/Audio/Machines/printer.ogg");
 
@@ -33,6 +41,7 @@ public sealed partial class ShipyardConsoleComponent : Component
     /// The drydock tab's state for whoever is currently at this console: the lists a
     /// refresh reads from the database, the access and reissue flags read from the world at the
     /// same swap, and the live store/retrieve percentage. See <see cref="DrydockTabState"/>.
+    /// </summary>
     public DrydockTabState CachedDrydock = DrydockTabState.Empty;
 
     /// <summary>

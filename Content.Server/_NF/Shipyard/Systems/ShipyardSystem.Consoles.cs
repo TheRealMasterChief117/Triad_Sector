@@ -665,12 +665,8 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         KickDrydockRefresh(uid, component, player, (ShipyardConsoleUiKey)args.UiKey); // Triad: drydock tab
     }
 
-    private void ConsolePopup(EntityUid uid, string text)
+    public void ConsolePopup(EntityUid uid, string text)
     {
-        // Triad: the console's buttons carry every state, so this no longer draws a popup; it writes
-        // the failure to the pressing player's chat instead (uid is that player at every call site).
-        // The deny and confirm sounds are played separately by each caller.
-        // _popup.PopupEntity(text, uid);
         ReportConsoleError(uid, text);
     }
 
@@ -704,12 +700,12 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         }
     }
 
-    private void PlayDenySound(EntityUid playerUid, EntityUid consoleUid, ShipyardConsoleComponent component)
+    public void PlayDenySound(EntityUid playerUid, EntityUid consoleUid, ShipyardConsoleComponent component)
     {
         _audio.PlayEntity(component.ErrorSound, playerUid, consoleUid);
     }
 
-    private void PlayConfirmSound(EntityUid playerUid, EntityUid consoleUid, ShipyardConsoleComponent component)
+    public void PlayConfirmSound(EntityUid playerUid, EntityUid consoleUid, ShipyardConsoleComponent component)
     {
         _audio.PlayEntity(component.ConfirmSound, playerUid, consoleUid);
     }

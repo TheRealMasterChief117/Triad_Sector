@@ -17,7 +17,7 @@ public sealed partial class WeaponMeleeChargeComponent : Component
     public float Cooldown = 1f;
 
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer))]
-    public TimeSpan CooldownEndTime = TimeSpan.Zero; // Triad - TimeOffsetSerializer: absolute game time, re-based on load so a saved ship does not carry the previous server clock
+    public TimeSpan CooldownEndTime = TimeSpan.Zero; // Triad - TimeOffsetSerializer
 
     [DataField]
     public TimeSpan ActiveEndTime = TimeSpan.Zero;

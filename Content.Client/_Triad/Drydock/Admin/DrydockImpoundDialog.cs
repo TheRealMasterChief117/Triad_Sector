@@ -32,7 +32,7 @@ public sealed class DrydockImpoundDialog : DefaultWindow
 
     private readonly int? _appraisal;
 
-    private const int MaxFeeLength = 8;
+    private const int MaxFeeLength = 12;
 
     /// <param name="appraisal">
     /// The current revision's appraisal, or null when none is on file. For a hull that is still in
@@ -204,6 +204,6 @@ public sealed class DrydockImpoundDialog : DefaultWindow
     private void Refresh()
     {
         var amount = int.TryParse(_fee.Text, out var a) ? a : 0;
-        _credits.Text = BankSystemExtensions.ToSpesoString(DrydockImpoundFee.Against(_appraisal ?? 0, amount));
+        _credits.Text = BankSystemExtensions.ToSpesoString(amount);
     }
 }

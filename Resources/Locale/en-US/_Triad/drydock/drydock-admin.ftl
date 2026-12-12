@@ -182,9 +182,9 @@ drydock-admin-sale-cancel = Cancel
 # The impound dialog. The fee is a share of the appraisal; the credits beside the slider are what
 # that share comes to, computed the way the server computes it.
 drydock-admin-impound-title = Impound {$ship}
-drydock-admin-impound-body = {$ship} goes to the impound lot. It holds no berth there.
+drydock-admin-impound-body = {$ship} goes to the impound lot.
 drydock-admin-impound-fee = Fee
-drydock-admin-impound-fee-placeholder = Enter an impound fee amount
+drydock-admin-impound-fee-placeholder = Enter impound fee amount
 drydock-admin-impound-reason = Reason
 drydock-admin-impound-reason-placeholder = What the hull was taken for
 drydock-admin-impound-reason-note = Shown to the owner.

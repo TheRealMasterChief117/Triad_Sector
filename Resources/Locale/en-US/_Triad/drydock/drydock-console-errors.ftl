@@ -84,6 +84,7 @@ drydock-error-store-disabled = Error: The drydock is not accepting ships at the 
 drydock-error-store-no-berth = Error: No free berths detected on user account.
 drydock-error-store-berth-too-small = Error: The hull is too large for the berth.
 drydock-error-store-in-progress = Error: That ship is already being stored.
+drydock-error-store-too-large = Error: The hull is over the drydock limit of {$max} tiles.
 
 ## Retrieve
 

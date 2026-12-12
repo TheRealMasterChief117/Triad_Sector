@@ -985,12 +985,14 @@ public sealed partial class ShipyardSystem
 
         // The same preference the store applies: the ship's own last berth if it is free and
         // fits, else the smallest free berth that fits. The dropdown lists the rest.
-        var fitting = FittingFreeBerths(slots, hullClass);
+        var tooLarge = _drydock.ExceedsTileCap(shuttle, out var tiles);
+        var fitting = tooLarge ? new List<int>() : FittingFreeBerths(slots, hullClass);
         var preferred = ShipSizeRules.PreferredBerth(fitting, row?.LastBerthId);
 
         var docked = _station.GetOwningStation(console) is { Valid: true } station && IsDockedToStation(shuttle, station);
 
-        return new DrydockDeedShipInfo(GetFullName(deed), hullClass, minutesOut, preferred, fitting, docked);
+        return new DrydockDeedShipInfo(GetFullName(deed), hullClass, minutesOut, preferred, fitting, docked,
+            tooLarge ? tiles : 0, _drydock.MaxShipTiles);
     }
 
     /// <summary>Free berths the ship fits, smallest first.</summary>
@@ -1337,7 +1339,7 @@ public sealed partial class ShipyardSystem
 
         if (result.Result != DrydockStoreResult.Success)
         {
-            DenyWithReason(player, uid, component, DrydockError(verb, DrydockStoreErrorKey(result.Result)));
+            DenyWithReason(player, uid, component, DrydockError(verb, DrydockStoreErrorKey(result.Result), ("max", _drydock.MaxShipTiles)));
             await RefreshAfterRefusal(uid, component, player, uiKey);
             return result;
         }
@@ -2395,6 +2397,7 @@ public sealed partial class ShipyardSystem
             DrydockStoreResult.InProgress => "drydock-error-store-in-progress",
             DrydockStoreResult.BerthOccupied => "drydock-error-berth-occupied",
             DrydockStoreResult.Cancelled => "drydock-error-interrupted",
+            DrydockStoreResult.TooLarge => "drydock-error-store-too-large",
             DrydockStoreResult.Success => throw new ArgumentOutOfRangeException(nameof(result), result, "A successful store has no error line."),
             _ => throw new ArgumentOutOfRangeException(nameof(result), result, null),
         };

@@ -135,6 +135,16 @@ public sealed partial class DrydockSystem : EntitySystem
     /// <summary>Whether the drydock is on and writable. Every write path checks this first.</summary>
     private bool DrydockWritable => _cfg.GetCVar(TriadCCVars.DrydockEnabled) && !_cfg.GetCVar(TriadCCVars.DrydockReadOnly);
 
+    /// <summary>The store tile cap, or 0 for none.</summary>
+    public int MaxShipTiles => Math.Max(0, _cfg.GetCVar(TriadCCVars.DrydockMaxShipTiles));
+
+    /// <summary>Whether a grid has more built tiles than the store cap allows.</summary>
+    public bool ExceedsTileCap(EntityUid gridUid, out int tiles)
+    {
+        tiles = TryComp<MapGridComponent>(gridUid, out var map) ? _shipSize.GetBuiltTileCount((gridUid, map)) : 0;
+        return MaxShipTiles > 0 && tiles > MaxShipTiles;
+    }
+
     /// <summary>
     /// Stores a ship for its owner: freeze, prepare, serialize, validate, file, then despawn. The
     /// ship is only removed once its document is saved. A ship stored before keeps its id, so a new
@@ -153,10 +163,14 @@ public sealed partial class DrydockSystem : EntitySystem
         bool inline = false,
         EntityUid? ownerUid = null,
         Entity<ShipyardConsoleComponent>? shipyardConsole = null,
-        bool clean = false)
+        bool clean = false,
+        bool ignoreTileCap = false)
     {
         if (!DrydockWritable)
             return (DrydockStoreResult.Disabled, null);
+
+        if (impound == null && !ignoreTileCap && ExceedsTileCap(gridUid, out _))
+            return (DrydockStoreResult.TooLarge, null);
 
         // The sentinel, before anything yields. A second store request for the same grid while this
         // one is awaiting the database would otherwise run the whole preparation again on a grid

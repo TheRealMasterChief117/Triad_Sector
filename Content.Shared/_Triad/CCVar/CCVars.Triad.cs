@@ -80,6 +80,16 @@ public sealed class TriadCCVars
     public static readonly CVarDef<int> DrydockMaximumShipsOut =
         CVarDef.Create("triad.drydock.max_ships_out", 2, CVar.REPLICATED);
 
+    /// <summary>
+    /// Most built tiles a ship can have and still be stored or imported. Impounds are exempt. 0 means no limit.
+    /// </summary>
+    public static readonly CVarDef<int> DrydockMaxShipTiles =
+        CVarDef.Create("triad.drydock.max_ship_tiles", 2400, CVar.SERVERONLY);
+
+    /// <summary>Lets imports skip max_ship_tiles. Storing is still capped.</summary>
+    public static readonly CVarDef<bool> DrydockIgnorePassMaxLimit =
+        CVarDef.Create("triad.drydock.ignore_pass_max_limit", false, CVar.SERVERONLY);
+
     /// <summary>How long a transfer offer lasts before it expires. Survives logouts and restarts.</summary>
     public static readonly CVarDef<int> DrydockTransferOfferSeconds =
         CVarDef.Create("triad.drydock.transfer_offer_seconds", 1800, CVar.SERVERONLY);

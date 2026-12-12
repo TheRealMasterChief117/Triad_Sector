@@ -103,7 +103,12 @@ public sealed class DrydockDeedShipInfo
     /// <summary>Whether the ship is docked to this console's station. Store needs it.</summary>
     public bool Docked;
 
-    public DrydockDeedShipInfo(string name, string? sizeClass, int? minutesOut, int? defaultBerthId, List<int> fittingBerthIds, bool docked)
+    /// <summary>Built tiles over the store cap, or 0 when the ship is within it. Store needs 0.</summary>
+    public int TooLargeTiles;
+
+    public int MaxTiles;
+
+    public DrydockDeedShipInfo(string name, string? sizeClass, int? minutesOut, int? defaultBerthId, List<int> fittingBerthIds, bool docked, int tooLargeTiles = 0, int maxTiles = 0)
     {
         Name = name;
         SizeClass = sizeClass;
@@ -111,6 +116,8 @@ public sealed class DrydockDeedShipInfo
         DefaultBerthId = defaultBerthId;
         FittingBerthIds = fittingBerthIds;
         Docked = docked;
+        TooLargeTiles = tooLargeTiles;
+        MaxTiles = maxTiles;
     }
 }
 

@@ -20,6 +20,8 @@ shipyard-console-store-no-fit-button = No berth fits
 
 shipyard-console-store-item = #{$berth} {$class}
 shipyard-console-store-too-small = Too small
+shipyard-console-store-too-large = Too large
+shipyard-console-store-too-large-note = Too large to store: {$tiles} tiles, the limit is {$max}.
 shipyard-console-store-takes-landing = Accept the transfer offer into this slot.
 shipyard-console-store-clean-tooltip = Store this ship and have it cleaned of loose items at the drydock.
 shipyard-console-lockout-title = ACCESS DENIED
@@ -178,6 +180,7 @@ shipyard-console-import-error-budget = Import failed: You have reached the impor
 shipyard-console-import-error-load-failed = Import failed: The ship file could not be loaded. It may be corrupted.
 shipyard-console-import-error-invalid-grid = Import failed: The loaded file did not produce a valid ship.
 shipyard-console-import-error-already-filed = Import failed: This ship is already filed.
+shipyard-console-import-error-too-large = Import failed: The hull has {$tiles} tiles, over the drydock limit of {$max}.
 shipyard-console-import-error-store-failed = Import failed: Could not file the ship ({$reason}).
 
 shipyard-console-saved-ships-title = Saved Ships

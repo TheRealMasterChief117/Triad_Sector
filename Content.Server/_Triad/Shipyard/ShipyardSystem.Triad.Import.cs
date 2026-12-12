@@ -284,6 +284,13 @@ public sealed partial class ShipyardSystem
             return Refuse(uid, component, player, Loc.GetString("shipyard-console-import-error-already-filed"));
         }
 
+        var ignoreTileCap = _configManager.GetCVar(TriadCCVars.DrydockIgnorePassMaxLimit);
+        if (!ignoreTileCap && _drydock.ExceedsTileCap(grid, out var tiles))
+        {
+            QueueDel(grid);
+            return Refuse(uid, component, player, Loc.GetString("shipyard-console-import-error-too-large", ("tiles", tiles), ("max", _drydock.MaxShipTiles)));
+        }
+
         // The file loaded map-initialized, so its first map init happens here, before the store:
         // fills the old writer never saved (door electronics above all) are kept and filed with it.
         _drydock.InitializeImportedShip(grid);
@@ -315,7 +322,7 @@ public sealed partial class ShipyardSystem
         // and never a ship file somebody else saved; the store then keeps exactly those.
         _contrabandPermit.InitializePermitItemsOnGrid(grid, player);
 
-        var result = await _drydock.TryStoreShip(grid, operatorAccount, DrydockRoundId, berthId, ownerUid: player);
+        var result = await _drydock.TryStoreShip(grid, operatorAccount, DrydockRoundId, berthId, ownerUid: player, ignoreTileCap: ignoreTileCap);
 
         if (result.Result != DrydockStoreResult.Success)
         {
@@ -348,6 +355,7 @@ public sealed partial class ShipyardSystem
                 DrydockStoreResult.Disabled => "drydock storage is off",
                 DrydockStoreResult.InProgress => "that ship was already mid-operation",
                 DrydockStoreResult.Cancelled => "the operation was cancelled",
+                DrydockStoreResult.TooLarge => "the hull is over the tile limit",
                 _ => "the ship would not serialize",
             };
             return await RefuseAsync(uid, component, player, uiKey, Loc.GetString("shipyard-console-import-error-store-failed", ("reason", storeReason)));

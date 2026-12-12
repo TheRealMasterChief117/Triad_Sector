@@ -835,6 +835,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         // overwritten the indicator, so the next frame draws it again.
         var note = !ship.Docked
             ? Loc.GetString("shipyard-console-store-not-docked-note")
+            : ship.TooLargeTiles > 0 ? Loc.GetString("shipyard-console-store-too-large-note", ("tiles", ship.TooLargeTiles), ("max", ship.MaxTiles))
             : ship.FittingBerthIds.Count == 0 ? Loc.GetString("shipyard-console-store-no-fit-button") : null;
         StoreStatusLabel.Text = note ?? string.Empty;
         StoreStatusLabel.Visible = note != null || _store.Active;
@@ -856,7 +857,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
                 continue;
 
             var fits = fitting.Contains(row.BerthId);
-            var label = !fits ? "shipyard-console-store-too-small"
+            var label = !fits && _reclaiming == null && _lastDeedShip is { TooLargeTiles: > 0 } ? "shipyard-console-store-too-large"
+                : !fits ? "shipyard-console-store-too-small"
                 : _reclaiming != null ? "shipyard-console-store-reclaim-button"
                 : "shipyard-console-store-button";
             row.StoreButton.Text = Loc.GetString(label);

@@ -67,4 +67,7 @@ public enum DrydockStoreResult : byte
     /// watchdog. The unwind ran, so the ship is back where it was, and nothing was filed.
     /// </summary>
     Cancelled,
+
+    /// <summary>The hull has more built tiles than triad.drydock.max_ship_tiles allows.</summary>
+    TooLarge,
 }

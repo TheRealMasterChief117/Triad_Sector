@@ -84,11 +84,7 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
 
     }
 
-    /// <summary>
-    /// Triad: legacy import. Confirms, then sends the one file's payload. The prompt is the last
-    /// point at which this is reversible on an enforcing server, so it asks before the bytes move
-    /// rather than after.
-    /// </summary>
+    /// <summary>Triad: asks for confirmation, then sends the legacy ship file to import.</summary>
     private void ImportLegacyShip(string fileId, string shipName)
     {
         var prompt = new DrydockConfirmPrompt(
@@ -128,11 +124,7 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
         _menu.PopulateEngines(availablePrototypes, unavailablePrototypes);
     }
 
-    /// <summary>
-    /// Triad: drydock tab. The one incremental push on this interface. A store or a retrieve now
-    /// runs across many ticks on a budget, and the server reports how far along it is to the
-    /// operator who pressed rather than republishing the whole console state per tick.
-    /// </summary>
+    /// <summary>Triad: progress updates for a store or retrieve while it runs.</summary>
     protected override void ReceiveMessage(BoundUserInterfaceMessage message)
     {
         if (message is not ShipyardConsoleDrydockProgressMessage progress)

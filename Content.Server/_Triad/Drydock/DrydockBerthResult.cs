@@ -2,30 +2,27 @@ using Content.Server.Database;
 
 namespace Content.Server._Triad.Drydock;
 
-/// <summary>
-/// The outcome of anything that touches a berth: assign, buy, sell, move, transfer. A refusal names
-/// what the player or admin can do about it, which is why it is an enum and not a bool.
-/// </summary>
+/// <summary>Result of any berth operation. Each refusal has its own error message.</summary>
 public enum DrydockBerthResult : byte
 {
     Success,
 
-    /// <summary>The owner has no free berth at all. Buying one is the fix.</summary>
+    /// <summary>No free berth. Buy one.</summary>
     NoBerth,
 
-    /// <summary>Free berths exist, none fits this hull class. Upgrade or buy larger.</summary>
+    /// <summary>No free berth is big enough. Upgrade or buy a bigger one.</summary>
     BerthTooSmall,
 
-    /// <summary>The berth already holds a hull. Move it first.</summary>
+    /// <summary>The berth already holds a ship.</summary>
     BerthOccupied,
 
-    /// <summary>The berth or ship is unknown, or does not belong to whoever is asking.</summary>
+    /// <summary>The berth or ship doesn't exist or isn't yours.</summary>
     NotFound,
 
-    /// <summary>The ship is not in a state this operation accepts.</summary>
+    /// <summary>The ship isn't in a state this operation accepts.</summary>
     WrongState,
 
-    /// <summary>Two writers wanted the same berth and the unique index picked one. Nothing was written; retry is safe.</summary>
+    /// <summary>Another write took the same berth first. Nothing changed; safe to retry.</summary>
     Conflict,
 
     /// <summary>The character is at its berth limit.</summary>
@@ -35,8 +32,8 @@ public enum DrydockBerthResult : byte
     BerthClassLimit,
 }
 
-/// <summary>What filing a revision produced: the outcome, and on success the revision number and the berth the ship now sits in.</summary>
+/// <summary>Result of filing a revision: outcome, revision number and berth.</summary>
 public sealed record DrydockFileResult(DrydockBerthResult Outcome, int Revision, int? BerthId);
 
-/// <summary>One berth and whatever hull is sitting in it, for the terminal and the admin panel.</summary>
+/// <summary>A berth and the ship in it, if any.</summary>
 public sealed record DrydockBerthSlot(DrydockBerth Berth, DrydockShip? Occupant);

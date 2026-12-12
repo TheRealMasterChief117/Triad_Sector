@@ -8,15 +8,11 @@ namespace Content.Shared._NF.Shipyard.Components;
 
 public sealed partial class ShipyardConsoleComponent
 {
-    /// <summary>
-    /// Who may use this console's drydock. Named for the ship saving it once gated.
-    /// </summary>
+    /// <summary>Who can use this console's drydock.</summary>
     [DataField]
     public EntityWhitelist? ShipSaveWhitelist;
 
-    /// <summary>
-    /// Triad - Who is barred from this console's drydock. Named for the ship saving it once gated.
-    /// </summary>
+    /// <summary>Triad: who is barred from this console's drydock.</summary>
     [DataField]
     public EntityWhitelist? ShipSaveBlacklist;
 
@@ -26,22 +22,14 @@ public sealed partial class ShipyardConsoleComponent
     [DataField]
     public LocId TaxReportLoc = "tfa-paper-ship-tax-text";
 
-    /// <summary>
-    /// The percentage of the sale of the cleaned items that is taken as tax.
-    /// The "cleaned items" are items that are deleted during a ship cleaning operation.
-    /// 0.35 = 35% tax
-    /// </summary>
+    /// <summary>Tax taken from the sale value of items deleted by ship cleaning. 0.35 is 35%.</summary>
     [DataField]
     public float CleanSaleTaxCoefficient = 0.35f;
 
     [DataField]
     public SoundSpecifier TaxReportPrintSound = new SoundPathSpecifier("/Audio/Machines/printer.ogg");
 
-    /// <summary>
-    /// The drydock tab's state for whoever is currently at this console: the lists a
-    /// refresh reads from the database, the access and reissue flags read from the world at the
-    /// same swap, and the live store/retrieve percentage. See <see cref="DrydockTabState"/>.
-    /// </summary>
+    /// <summary>Drydock tab state for whoever is using this console.</summary>
     public DrydockTabState CachedDrydock = DrydockTabState.Empty;
 
     /// <summary>
@@ -50,36 +38,23 @@ public sealed partial class ShipyardConsoleComponent
     /// </summary>
     public (Guid Account, int? Character)? CachedDrydockFor;
 
-    /// <summary>
-    /// Legacy saves this operator may import, cached for the same reason
-    /// <see cref="CachedDrydock"/> is. Kept as its own field rather than folded into
-    /// <see cref="CachedDrydock"/>: it is written from the import message handlers, not the
-    /// drydock refresh, and answers a manifest the client sends rather than a database read.
-    /// </summary>
+    /// <summary>Legacy saves the current operator can import.</summary>
     public List<DrydockImportShipInfo> CachedImportables = new();
 
     /// <summary>
-    /// The candidates behind <see cref="CachedImportables"/>, keyed by the client's file id.
-    ///
-    /// <para>This is what makes an import message safe to act on: it may only name a file the server
-    /// itself just offered, and the hash recorded here is compared with the one re-derived from the
-    /// payload, so a modified client cannot send one file's id with another file's bytes. Cleared
-    /// and rebuilt on every manifest.</para>
+    /// The saves behind the import list, keyed by the client's file id. An import must name one of
+    /// these and match its hash, so a client can't swap in other bytes.
     /// </summary>
     public Dictionary<string, Events.DrydockImportCandidate> OfferedImports = new();
 
     /// <summary>
-    /// The account the offered imports were judged for. A console is not single-occupancy, and
-    /// a list built for one captain must not be spendable by the next one to walk up to it.
+    /// Account the import list was built for, so the next player at the console can't use it.
     /// </summary>
     public Guid? ImportOfferAccount;
 
     /// <summary>
-    /// If an import is currently in progress on this console.
-    ///
-    /// <para>An import awaits the database several times before it files anything, and the ledger
-    /// that would catch a duplicate is only consulted under enforce, so on a notifying server nothing
-    /// else stands between a double press and one save becoming two ships in two berths.</para>
+    /// Whether an import is running on this console. Blocks a double press from importing one save
+    /// twice.
     /// </summary>
     public bool ImportInProgress;
 }

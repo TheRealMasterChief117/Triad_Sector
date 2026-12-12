@@ -27,11 +27,9 @@ using Robust.Shared.Network;
 namespace Content.Server._Triad.Drydock.Admin;
 
 /// <summary>
-/// The drydock admin panel. The EUI state is one page of the timeline across every player; ship and
-/// player windows are opened from its links, and each gets its own view message. After every action
-/// the timeline and every open window are read again, so no window shows a decision that did not
-/// happen. Whether a ship is lost is the admin's call; the one guard is that a hull still in the
-/// world cannot be restored.
+/// Drydock admin panel. Shows the timeline across all players and opens ship and player windows
+/// from its links. Everything open refreshes after each action. A ship still in the world can't be
+/// restored.
 /// </summary>
 public sealed partial class DrydockAdminEui : BaseEui
 {
@@ -336,10 +334,7 @@ public sealed partial class DrydockAdminEui : BaseEui
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-    /// <summary>
-    /// What the notice says when the pipeline would not take a live hull. The last two hand the
-    /// hull back emptied: the occupants an impound moves off are not put back.
-    /// </summary>
+    /// <summary>Error text when an impound is refused for a live ship.</summary>
     private static string ImpoundRefusalText(DrydockStoreResult result)
     {
         return result switch
@@ -367,8 +362,8 @@ public sealed partial class DrydockAdminEui : BaseEui
     }
 
     /// <summary>
-    /// Undoes a sale. Money first, because a refusal there must leave the ship sold; then the
-    /// restore, which the live-grid guard can still refuse, in which case the money goes back.
+    /// Undoes a sale: takes the money back first, then restores the ship, refunding if the restore
+    /// fails.
     /// </summary>
     private async Task<string> RestoreFromSale(DrydockAdminRestoreFromSaleMessage undo)
     {
@@ -433,8 +428,8 @@ public sealed partial class DrydockAdminEui : BaseEui
     // ---------------------------------------------------------------- Money
 
     /// <summary>
-    /// The bank the ship's character uses: the live body while that character is the one played,
-    /// else its saved profile. A shared ship (no slot) uses the selected character.
+    /// The bank of the ship's character: the live body if that character is being played, otherwise
+    /// the saved profile. Shared ships use the selected character.
     /// </summary>
     private async Task<(EntityUid? Live, PlayerPreferences? Prefs, HumanoidCharacterProfile? Profile)> ShipBank(Guid owner, int? slot)
     {
@@ -454,7 +449,7 @@ public sealed partial class DrydockAdminEui : BaseEui
         return (null, prefs, profile);
     }
 
-    /// <summary>The balance of the ship's character as the bank sees it. Null when it cannot be read.</summary>
+    /// <summary>Bank balance of the ship's character, or null if it can't be read.</summary>
     private async Task<int?> OwnerBalance(Guid owner, int? slot)
     {
         var (live, _, profile) = await ShipBank(owner, slot);
@@ -500,7 +495,7 @@ public sealed partial class DrydockAdminEui : BaseEui
         return true;
     }
 
-    /// <summary>Cached preferences when the account has been seen this boot, else the saved ones.</summary>
+    /// <summary>Cached preferences if the account was seen this boot, otherwise the saved ones.</summary>
     private async Task<PlayerPreferences?> LoadPrefs(Guid owner)
     {
         var id = new NetUserId(owner);
@@ -510,7 +505,7 @@ public sealed partial class DrydockAdminEui : BaseEui
         return await _db.GetPlayerPreferencesAsync(id, CancellationToken.None);
     }
 
-    /// <summary>The account's open drydock tabs re-read after an admin action.</summary>
+    /// <summary>Refreshes the account's open drydock tabs after an admin action.</summary>
     private void KickConsoles(Guid owner)
     {
         _entMan.System<ShipyardSystem>().KickDrydockRefreshForAccount(owner);
@@ -526,7 +521,9 @@ public sealed partial class DrydockAdminEui : BaseEui
 
     // ---------------------------------------------------------------- Views
 
-    /// <summary>Runs one admin action, tells the window that sent it the outcome, and reads everything open again.</summary>
+    /// <summary>
+    /// Runs an admin action, reports the result to its window, and refreshes everything open.
+    /// </summary>
     private async Task Act(Func<Task<string>> action)
     {
         string notice;
@@ -711,8 +708,7 @@ public sealed partial class DrydockAdminEui : BaseEui
     }
 
     /// <summary>
-    /// Timeline rows with names resolved, the owner each row links to (the ship's owner now, else
-    /// the berth's, else whoever the row was about) and the ship's character now.
+    /// Builds timeline rows with names, link owner and the ship's current character filled in.
     /// </summary>
     private async Task<List<DrydockAdminAuditDto>> ToAuditDtos(List<DrydockAudit> rows)
     {

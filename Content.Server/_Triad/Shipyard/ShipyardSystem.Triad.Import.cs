@@ -34,9 +34,8 @@ namespace Content.Server._NF.Shipyard.Systems;
 public sealed partial class ShipyardSystem
 {
     /// <summary>
-    /// The client's inventory of local saves. Judged and cached; the answer reaches the player as the
-    /// import list on the drydock tab, never as a per-file verdict, so a modified client cannot use
-    /// this to ask which of a pile of forgeries would pass.
+    /// Receives the client's list of local saves and offers the valid ones as imports. Never
+    /// reports per-file results, so a client can't probe which forgeries pass.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnImportManifestMessage(EntityUid uid, ShipyardConsoleComponent component, ShipyardConsoleImportManifestMessage args)
@@ -68,9 +67,8 @@ public sealed partial class ShipyardSystem
     }
 
     /// <summary>
-    /// Filters the manifest and publishes what is left. The budget is read once for the whole
-    /// manifest rather than per candidate: it bounds how many imports an account may spend, and a
-    /// player at their limit is offered nothing rather than offered a list that refuses on click.
+    /// Filters the client's save list and publishes what's left. A player who's out of imports is
+    /// offered nothing.
     /// </summary>
     private async Task OfferImportsAsync(
         EntityUid uid,
@@ -155,12 +153,9 @@ public sealed partial class ShipyardSystem
     }
 
     /// <summary>
-    /// Imports one legacy save: stage it, measure it, give it a berth that fits, and file it.
-    ///
-    /// <para>Order matters and is not arbitrary. The hash is burned only after the store has
-    /// succeeded, because a burn before a failure would cost the player the ship and the save both.
-    /// The berth is granted before the store because a store needs somewhere to go, and released
-    /// again if the store refuses, so a failed import leaves no empty berth behind.</para>
+    /// Imports one legacy save: load it, size it, give it a berth and store it. The save's hash is
+    /// used up only after the store succeeds, and a berth created for a failed import is removed
+    /// again.
     /// </summary>
     internal async Task<bool> TryImportLegacyShip(
         EntityUid uid,
@@ -419,8 +414,7 @@ public sealed partial class ShipyardSystem
         return true;
     }
 
-    /// <summary>Refuses an import: the deny sound plus <paramref name="reason"/> in the pressing
-    /// player's chat, via <see cref="DenyWithReason"/>.</summary>
+    /// <summary>Refuses an import with the deny sound and a chat message.</summary>
     private bool Refuse(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, string reason)
     {
         if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
@@ -430,7 +424,7 @@ public sealed partial class ShipyardSystem
         return false;
     }
 
-    /// <summary>A refusal that also redraws, for the paths that have already read the database.</summary>
+    /// <summary>Refuses an import and refreshes the console.</summary>
     private async Task<bool> RefuseAsync(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, ShipyardConsoleUiKey uiKey, string reason)
     {
         Refuse(uid, component, player, reason);

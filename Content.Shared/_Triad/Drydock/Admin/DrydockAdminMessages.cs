@@ -5,9 +5,7 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._Triad.Drydock.Admin;
 
-/// <summary>
-/// Compounded windows instead of monolithic one, navigate through hyperlink present in the UI.
-/// </summary>
+/// <summary>Opens the drydock admin panel on a ship, player or berth from a link.</summary>
 [Serializable, NetSerializable]
 public sealed class DrydockAdminEuiState : EuiStateBase
 {
@@ -23,10 +21,10 @@ public sealed class DrydockAdminEuiState : EuiStateBase
 [Serializable, NetSerializable]
 public sealed class DrydockAdminTimelineRequestMessage : EuiMessageBase
 {
-    /// <summary>Ship name, player or character name, reason text, or a ship or account id.</summary>
+    /// <summary>Ship, player or character name, reason text, or a ship or account id.</summary>
     public string? Search { get; set; }
 
-    /// <summary><c>DrydockAuditAction</c> names to show, or null for every action.</summary>
+    /// <summary>Audit action names to show, or null for all.</summary>
     public List<string>? Actions { get; set; }
 
     public int? Round { get; set; }
@@ -45,7 +43,7 @@ public sealed class DrydockAdminOpenPlayerMessage : EuiMessageBase
 {
     public Guid UserId { get; set; }
 
-    /// <summary>A berth to outline when the window opens, from a berth link.</summary>
+    /// <summary>Berth to highlight when the window opens.</summary>
     public int? Berth { get; set; }
 }
 
@@ -56,7 +54,7 @@ public sealed class DrydockAdminCloseViewMessage : EuiMessageBase
     public Guid? UserId { get; set; }
 }
 
-/// <summary>Server to client: a ship window's contents. A null view means the ship record is gone.</summary>
+/// <summary>A ship window's contents. Null means the ship no longer exists.</summary>
 [Serializable, NetSerializable]
 public sealed class DrydockAdminShipViewMessage : EuiMessageBase
 {
@@ -70,7 +68,7 @@ public sealed class DrydockAdminPlayerViewMessage : EuiMessageBase
     public DrydockAdminPlayerViewDto View { get; set; } = default!;
 }
 
-/// <summary>Server to client: the outcome of the last action, shown in the window that sent it.</summary>
+/// <summary>Result of the last action, shown in the window that sent it.</summary>
 [Serializable, NetSerializable]
 public sealed class DrydockAdminNoticeMessage : EuiMessageBase
 {
@@ -211,24 +209,25 @@ public sealed class DrydockAdminSetCharacterMessage : EuiMessageBase
     public string? Reason { get; set; }
 }
 
-/// <summary>
-/// Take a hull into the impound lot, from its berth or from the world. The server decides which.
-/// </summary>
+/// <summary>Impounds a ship, from its berth or from the world.</summary>
 [Serializable, NetSerializable]
 public sealed class DrydockAdminImpoundMessage : EuiMessageBase
 {
     public Guid ShipGuid { get; set; }
 
-    /// <summary>Shown to the owner, and written on the timeline row.</summary>
+    /// <summary>Shown to the owner and written to the timeline.</summary>
     public string? Reason { get; set; }
 
-    /// <summary>Share of the appraisal owed, 0 to 100. The server clamps it.</summary>
+    /// <summary>Fee as a percentage of the appraisal, 0 to 100.</summary>
     public int FeePercent { get; set; }
 
     public bool Redeemable { get; set; } = true;
 }
 
-/// <summary>Lift an impound into the hull's last berth if free, else the smallest free berth that fits.</summary>
+/// <summary>
+/// Releases an impound into the ship's last berth if free, otherwise the smallest free berth that
+/// fits.
+/// </summary>
 [Serializable, NetSerializable]
 public sealed class DrydockAdminReleaseImpoundMessage : EuiMessageBase
 {
@@ -236,7 +235,7 @@ public sealed class DrydockAdminReleaseImpoundMessage : EuiMessageBase
     public string? Reason { get; set; }
 }
 
-/// <summary>Adds a note to a ship. Notes are timeline rows, so they are never overwritten.</summary>
+/// <summary>Adds a note to a ship's timeline.</summary>
 [Serializable, NetSerializable]
 public sealed class DrydockAdminAddNoteMessage : EuiMessageBase
 {
@@ -273,7 +272,7 @@ public sealed class DrydockAdminMoveMessage : EuiMessageBase
 {
     public Guid ShipGuid { get; set; }
 
-    /// <summary>Null vacates the berth a ship that is out is still shown in.</summary>
+    /// <summary>Null clears the berth a ship that's out is still shown in.</summary>
     public int? BerthId { get; set; }
 
     public string? Reason { get; set; }
@@ -284,7 +283,7 @@ public sealed class DrydockAdminGrantBerthMessage : EuiMessageBase
 {
     public Guid OwnerUserId { get; set; }
 
-    /// <summary>A <c>ShipSizeClass</c> name.</summary>
+    /// <summary>A ShipSizeClass name.</summary>
     public string MaxSizeClass { get; set; } = string.Empty;
 
     /// <summary>Character slot the berth is for, or null for shared.</summary>

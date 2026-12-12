@@ -69,16 +69,9 @@ using Robust.Shared.Physics;
 namespace Content.Server._Triad.Drydock;
 
 /// <summary>
-/// Stores a deeded grid as an engine-serialized document in the database and takes it off the map.
-/// The pipeline is entirely in memory: serialize, validate, checksum, compress, file, despawn. No
-/// file ever touches disk, which is the whole point of replacing the ship save system.
-///
-/// <para>None of those phases happens in one tick any more. Everything from the freeze onwards runs
-/// a few milliseconds at a time, on a private map that was paused before the ship was moved onto it:
-/// it is fine to make the one captain who pressed the button wait as long as it takes, and it is not
-/// fine to stall sixty other players for a reason they cannot perceive. The ship is frozen and
-/// invisible for that whole span, which is what makes an elastic duration safe rather than merely
-/// slower - a sliced walk over a ship that was still flying would tear its own snapshot.</para>
+/// Saves a deeded ship into the database and removes it from the map, entirely in memory. The work
+/// is spread over many ticks on a paused private map, so one captain waits instead of the whole
+/// server stalling.
 /// </summary>
 public sealed partial class DrydockSystem : EntitySystem
 {
@@ -104,8 +97,7 @@ public sealed partial class DrydockSystem : EntitySystem
     [Dependency] private ContrabandPermitSystem _contrabandPermit = default!;
 
     /// <summary>
-    /// Components cut from the live grid before it is written, because they are derived state or
-    /// hold references that rot across a reload.
+    /// Components removed before saving: derived state, or references that break across a reload.
     /// </summary>
     private static readonly Type[] StoreStripList =
     {
@@ -115,9 +107,7 @@ public sealed partial class DrydockSystem : EntitySystem
         typeof(ShipGuestAccessComponent),
     };
 
-    /// <summary>
-    /// Entities with these components should never be deleted during a ship cleaning.
-    /// </summary>
+    /// <summary>Entities with these components are never deleted by ship cleaning.</summary>
     private static readonly Type[] KeepOnShipCleanList =
     {
         typeof(MachineComponent),
@@ -142,63 +132,16 @@ public sealed partial class DrydockSystem : EntitySystem
 
     private static readonly ProtoId<StackPrototype> PurgedArtifactStackProtoId = "ArtifactFragment";
 
-    /// <summary>
-    /// Whether the drydock is on and not read-only, the gate every write path checks before it
-    /// touches a row or a grid.
-    /// </summary>
+    /// <summary>Whether the drydock is on and writable. Every write path checks this first.</summary>
     private bool DrydockWritable => _cfg.GetCVar(TriadCCVars.DrydockEnabled) && !_cfg.GetCVar(TriadCCVars.DrydockReadOnly);
 
     /// <summary>
-    /// Stores <paramref name="gridUid"/> for <paramref name="ownerUserId"/>. The order is gate,
-    /// depart, freeze, prepare, serialize, validate, commit, despawn, and the grid is only removed
-    /// once the document is filed.
-    ///
-    /// <para>This method is only the wrapper. It owns three things: the two refusals that must bypass
-    /// every undo, the re-entrancy sentinel, and the choice between a sliced job and running the
-    /// pipeline inline. <see cref="RunStorePipeline"/> is the store.</para>
-    ///
-    /// <para>Identity is resolved before it is minted. A grid that already carries a
-    /// <see cref="DrydockIdentityComponent"/>, whether from an earlier retrieve this round or from a
-    /// previous round entirely, files a new revision against the same hull. Only a grid that has
-    /// never been stored mints a fresh id. Getting this backwards forks a new independently
-    /// retrievable row on every store while the old one stays retrievable too, which is unbounded
-    /// duplication on the happy path.</para>
+    /// Stores a ship for its owner: freeze, prepare, serialize, validate, file, then despawn. The
+    /// ship is only removed once its document is saved. A ship stored before keeps its id, so a new
+    /// revision is filed instead of a duplicate. berthId null lets the store pick a berth;
+    /// stationUid is where the ship goes back if the store fails; impound sends it to the impound
+    /// lot; inline runs it all at once (round-end sweep); clean removes loose items first.
     /// </summary>
-    /// <param name="berthId">
-    /// The berth to land in, or null to let the store pick: the ship's own last berth if free and
-    /// fitting, else the smallest free berth that fits. A named berth still has to be the owner's,
-    /// free, and large enough.
-    /// </param>
-    /// <param name="stationUid">
-    /// The station the console resolved, and where the unwind puts the ship back if anything refuses
-    /// after the freeze. Null falls back to the grid's own owning station, which is the right answer
-    /// for every caller that is not a console; by the time the unwind runs the grid is on a private
-    /// map and has no owning station left to ask.
-    /// </param>
-    /// <param name="onProgress">
-    /// Fired on the main thread whenever the whole integer percent changes or a phase opens. A store
-    /// is elastic on purpose, so any caller with a player waiting on it is expected to pass one: the
-    /// percentage is what makes an unbounded wait acceptable rather than alarming.
-    /// </param>
-    /// <param name="impound">
-    /// Set to take the hull into the impound lot rather than put it away in a berth. See
-    /// <see cref="DrydockImpound"/> and <see cref="TryImpoundShip"/>; ordinary callers leave it null
-    /// and get every gate the way it was written.
-    /// </param>
-    /// <param name="inline">
-    /// Run the whole pipeline on this caller's async path with no job and the engine's own
-    /// serializer, whatever the slicing cvars say. The round-end sweep sets it: nobody is left to
-    /// protect from a hitch and the restart is waiting. See <see cref="DrydockStoreContext.Inline"/>.
-    /// </param>
-    /// <param name="ownerUid">
-    /// The uid of the owner of the ship.
-    /// </param>
-    /// <param name="shipyardConsole">
-    /// The shipyard console where this operation originated from, if any.
-    /// </param>
-    /// <param name="clean">
-    /// Whether this ship should be cleaned or not before storing. Cleaning removing all loose items (items not in containers)
-    /// </param>
     public async Task<(DrydockStoreResult Result, Guid? ShipId)> TryStoreShip(
         EntityUid gridUid,
         Guid ownerUserId,
@@ -312,18 +255,9 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// The store itself, from the identity stamp through the despawn, written against a tick budget.
-    /// Driven either by <see cref="DrydockPipelineJob{TContext,TOutcome}"/> or, when the budget cvar
-    /// is off, by <see cref="DrydockSyncSlice"/> on the caller's own async path.
+    /// The store pipeline itself, run within the tick budget. Only await on the slice: any other
+    /// await hangs the job in release. Every resume is followed by GuardStoreResume.
     /// </summary>
-    /// <remarks>
-    /// <para>The only legal awaits in here are on the slice. A bare await leaves the job with no
-    /// resume handle: it asserts in debug and hangs forever in release, and a hung store is a frozen
-    /// ship parked on a private map for the rest of the round.</para>
-    /// <para>Every suspension is a hole in the world's continuity, so every one of them is followed
-    /// by <see cref="GuardStoreResume"/>. The two post-await re-checks the old shape needed are still
-    /// here; they simply have siblings now.</para>
-    /// </remarks>
     internal async Task<DrydockStoreOutcome> RunStorePipeline(DrydockStoreContext ctx, IDrydockSlice slice)
     {
         var gridUid = ctx.GridUid;
@@ -662,21 +596,16 @@ public sealed partial class DrydockSystem : EntitySystem
         }
     }
 
-    /// <summary>Reason text for the two store aborts, for the log line. The outcome branches on <see cref="DrydockAbortedException.GridGone"/>.</summary>
+    /// <summary>Log reasons for the two store aborts.</summary>
     private const string AbortGridGone = "the grid was deleted while the pipeline was parked";
 
     /// <inheritdoc cref="AbortGridGone"/>
     private const string AbortMapGone = "the staging map was deleted while the pipeline was parked";
 
     /// <summary>
-    /// The staleness check after every suspension. Slicing replaced three await-driven re-checks with
-    /// a hole at every yield point: an administrator can delete the grid or its private map between
-    /// any two slices, and a walk that carried on past that would blank a ship that no longer exists
-    /// or file a document of half a hull.
+    /// Checks after every resume that the grid and its map still exist. Throws
+    /// DrydockAbortedException, which the pipeline turns into an outcome.
     /// </summary>
-    /// <exception cref="DrydockAbortedException">
-    /// Always the way this fails. The pipeline catches it and turns it into an outcome.
-    /// </exception>
     private void GuardStoreResume(DrydockStoreContext ctx)
     {
         if (TerminatingOrDeleted(ctx.GridUid))
@@ -686,18 +615,14 @@ public sealed partial class DrydockSystem : EntitySystem
             throw new DrydockAbortedException(AbortMapGone);
     }
 
-    /// <summary>Step and guard, the pair every sliced store loop calls in place of a bare step.</summary>
+    /// <summary>Runs one slice step, then the resume check.</summary>
     private async Task StoreStep(DrydockStoreContext ctx, IDrydockSlice slice, int index)
     {
         await slice.Step(index);
         GuardStoreResume(ctx);
     }
 
-    /// <summary>
-    /// The skeleton every sliced store walk shares: open the phase against a pre-built item list,
-    /// run <paramref name="body"/> per item, then step. <paramref name="body"/> does its own
-    /// existence and component checks, since which ones apply differs per walk.
-    /// </summary>
+    /// <summary>Shared loop for sliced store walks: open a phase, run the body per item, step.</summary>
     private async Task StoreSweep<T>(
         DrydockStoreContext ctx, IDrydockSlice slice, DrydockPhase phase, IReadOnlyList<T> items, Action<T> body)
     {
@@ -711,15 +636,8 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// Which registered job is driving this slice, or zero for the synchronous path. The id is
-    /// stamped on every private map the pipeline creates, so a map left behind names an owner the
-    /// sweep can ask whether it is still alive. <see cref="StartPipelineJob{TContext,TOutcome}"/>
-    /// stamps it onto the job right after <see cref="RegisterJob"/>, before the job is enqueued.
-    ///
-    /// <para>Zero makes a synchronous store's staging maps look ownerless to that sweep. That is the
-    /// honest answer - there is no job to ask - and it costs nothing in practice, because the sweep
-    /// only runs at a round boundary and a store still in flight across a round boundary was already
-    /// the pre-slicing code's problem.</para>
+    /// Id of the job driving this slice, or 0 for the synchronous path. Stamped on private maps so
+    /// leftovers can be traced to their job.
     /// </summary>
     private static int JobIdOf(IDrydockSlice slice)
     {
@@ -727,18 +645,9 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// Puts back everything a refused store took off the ship, then puts the ship itself back at the
-    /// station. Runs from the pipeline's finally on every path that did not commit, cancellation
-    /// included.
-    ///
-    /// <para>Fully synchronous and cancellation-blind, and it has to be both. An async unwind inside a
-    /// job would need to suspend, which is the one thing a cancelled job can no longer do; an unwind
-    /// that honoured cancellation could never finish. It is also why the whole thing is written to
-    /// tolerate anything already being gone rather than to assume a coherent world.</para>
-    ///
-    /// <para>The restores run in PREPARATION order rather than in reverse, which works because each
-    /// one is independent of the others. The return leg is appended at the end deliberately: by the
-    /// time the ship reappears at the station it is already whole.</para>
+    /// Undoes everything a failed store changed and puts the ship back at the station. Runs on
+    /// every path that didn't commit. Synchronous and ignores cancellation so it always finishes,
+    /// and tolerates things already being gone.
     /// </summary>
     private void UnwindStore(DrydockStoreContext ctx)
     {
@@ -813,7 +722,7 @@ public sealed partial class DrydockSystem : EntitySystem
                   + $"It is frozen on staging map {ToPrettyString(staging)}, restored and intact, awaiting an admin.");
     }
 
-    /// <summary>Takes a sidecar ledger's component back off every entity on it that still exists.</summary>
+    /// <summary>Removes a sidecar component from every entity on the list that still exists.</summary>
     private void RemoveInjected<T>(List<EntityUid> injected) where T : IComponent
     {
         foreach (var uid in injected)
@@ -823,10 +732,7 @@ public sealed partial class DrydockSystem : EntitySystem
         }
     }
 
-    /// <summary>
-    /// Resolves before minting. The grid-side identity component survives both a store and retrieve
-    /// cycle and a round boundary, so a second store lands on the same hull.
-    /// </summary>
+    /// <summary>Returns the ship's existing id, or makes a new one if it was never stored.</summary>
     private Guid ResolveOrMintShipId(EntityUid gridUid)
     {
         if (TryComp<DrydockIdentityComponent>(gridUid, out var identity) && identity.ShipId != Guid.Empty)
@@ -857,53 +763,11 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// Deserializes the document that was just written onto an inert scratch map and compares it
-    /// with the live grid, in two tiers: a whole-grid entity count, then a per-prototype tally of
-    /// each side's direct grid children, so a bug that swaps one kind of entity for another while
-    /// preserving the count is caught too. The scratch map never initializes or ticks, so it cannot
-    /// touch the live simulation, and it is deleted on every path out of this call.
-    ///
-    /// <para>The reload is two calls, not one. Parsing the YAML text into a document is pure CPU
-    /// with no entity access, so it runs on a threadpool thread behind <see cref="ParseDocument"/>
-    /// and the pipeline is free to suspend around it; that hop is what the <c>validate_parse</c>
-    /// timer key measures. Building the parsed document into entities and diffing them against the
-    /// live grid stays one atomic main-thread call, because the entities it creates have to be built
-    /// and started within a single tick: a yield in the middle would hand every other system's
-    /// Update a half-built scratch entity for however long the slice budget left it there. That call
-    /// is what the caller's own <c>validate</c> mark now measures alone, so the two keys together
-    /// show how the old single number split.</para>
-    ///
-    /// <para>That last clause used to be a promise about the whole store and is now only a promise
-    /// about this method: the store around it spans ticks. Nothing inside here yields, so the map
-    /// still lives and dies within one call and the tag it is given is not load-bearing today. It is
-    /// tagged anyway, because it is now a private map created from inside a pipeline that can be
-    /// cancelled, and an untagged private map is invisible to the sweep the moment anything ever does
-    /// leave one behind. Deliberately loaded pre-init: map-initialising the scratch copy would fire
-    /// map init across it and make the composition tally disagree on every store.</para>
-    ///
-    /// <para>A byte-for-byte double-serialize comparison would be the deeper check and was tried
-    /// first in the implementation this comes from. It is not usable as a production gate on real
-    /// ship content: a reload rebuilds fixtures and the broadphase, which legitimately resets
-    /// physics state that is itself a data field, so the comparison differs with no content drift
-    /// at all. That is one instance of an open-ended class rather than a single normalizable noise
-    /// source.</para>
-    ///
-    /// <para>Both tiers count only what the serializer will actually write. The engine's
-    /// <c>EntitySerializer.IsSerializable</c> skips any entity whose prototype declares
-    /// <c>save: false</c>, a class of ninety-odd prototypes that includes every live sound effect:
-    /// a sound played at grid coordinates is a real grid child until its despawn timer fires.
-    /// Before this filter, a ship that happened to have a sound in the air at the moment of the
-    /// store counted it on the live side, never saw it on the scratch side, and was refused - which
-    /// vessel that hit depended on the instant the store ran. The roster sweep caught it
-    /// refusing different vessels on identical back-to-back runs.</para>
+    /// Loads the saved document onto an inert scratch map and compares it with the live ship: total
+    /// entity count, then a count per prototype. Returns true on mismatch (abort), plus the live
+    /// entity count. Parsing runs off-thread; building runs in one tick. Entities that aren't
+    /// saved, like playing sounds, are skipped so they don't cause false mismatches.
     /// </summary>
-    /// <returns>
-    /// A mismatch flag, true meaning the store must abort, paired with how many serializable direct
-    /// children the live grid holds: the sum of the per-prototype tally above, which skips
-    /// <c>save: false</c> prototypes and does not descend into containers or grandchildren. It is
-    /// what the store's timing line prints as its entity count. Zero on the two reload-failure
-    /// paths, since neither reaches the tally.
-    /// </returns>
     private async Task<(bool Mismatch, int LiveEntities)> DetectRoundTripMismatch(
         DrydockStoreContext ctx, IDrydockSlice slice, string yaml)
     {
@@ -953,22 +817,10 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// Loads an already-parsed grid document onto a new map of its own, paused while it is still
-    /// empty so the engine's recursive pause walks one entity instead of a whole hull.
-    ///
-    /// <para>Replicates the map-creating <c>TryLoadGrid</c> wrapper by hand, because that wrapper
-    /// parses and builds in one call and there is no overload that takes an already-parsed document
-    /// and still owns creating the target map. Untagged: each caller tags the map for its own
-    /// pipeline once the load has held.</para>
+    /// Loads a parsed grid onto a new paused map. Returns the map and grid, or null (with
+    /// everything cleaned up) unless exactly one grid loaded. initializeMap is false for the
+    /// validation load, true for a retrieve.
     /// </summary>
-    /// <param name="initializeMap">
-    /// Whether the map, and so the load, is map-initialised. The validation scratch load is
-    /// deliberately not; a retrieve is.
-    /// </param>
-    /// <returns>
-    /// The map and its one grid, or null when the load failed or produced anything but exactly one
-    /// grid. On null, everything the load created and the map itself are already deleted.
-    /// </returns>
     private (EntityUid Map, EntityUid Grid)? TryLoadOntoNewPausedMap(MappingDataNode data, string source, bool initializeMap)
     {
         var mapUid = _maps.CreateMap(out var mapId, runMapInit: initializeMap);
@@ -1004,11 +856,8 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// The parse half of the reload, split out so it can run off the main thread: pure text-to-node
-    /// work with no entity access. No logging in here, since a Task.Run body runs off-thread and the
-    /// caller is the one positioned to attribute a failure to a grid and a ship.
+    /// Parses YAML off the main thread. Returns null unless the stream holds exactly one document.
     /// </summary>
-    /// <returns>The parsed document, or null if the stream held anything but exactly one.</returns>
     private static MappingDataNode? ParseDocument(string yaml)
     {
         using var reader = new StringReader(yaml);
@@ -1064,19 +913,9 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// The forensic record of what was aboard, built from what the store already has in hand and
-    /// filled in place into <paramref name="manifest"/>. Parents are recorded as indices into the
-    /// entry list rather than as entity references, since entity ids do not survive a round trip and
-    /// a manifest has to still mean something a year later.
+    /// Builds the record of what was aboard. Parents are stored as list indices since entity ids
+    /// don't survive a reload. The entity list is fixed before slicing so indices stay correct.
     /// </summary>
-    /// <remarks>
-    /// The walk itself is materialised up front, in one un-yielded pass, and only the per-entity
-    /// component reads are sliced. That is what keeps the parent indices honest: they are positions
-    /// in a list that was fixed before the first suspension, so an entity that vanished mid-walk
-    /// still occupies its slot and every child below it still points at the right parent. The order
-    /// is the depth-first one the unsliced version produced, kept so two manifests of the same hull
-    /// remain comparable across the change.
-    /// </remarks>
     private async Task BuildManifestSliced(DrydockStoreContext ctx, IDrydockSlice slice, DrydockManifest manifest)
     {
         var capturedByEntity = ctx.Fidelity == null
@@ -1126,16 +965,9 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// Files each pipe net's gas onto its member pipes as a per-node share, so a document that cannot
-    /// carry the node-group graph still carries the air.
+    /// Copies each pipe network's gas onto its pipes so the air survives saving. Reads every
+    /// network in one tick, since networks can rebuild between slices.
     /// </summary>
-    /// <remarks>
-    /// The read half is one un-yielded pass and cannot be anything else. The dictionary is keyed by
-    /// live node-group object identity and the second pass reads a member's air off that same live
-    /// group; node group updates are not gated by pause, so a group rebuilt between two slices would
-    /// leave the second pass reading a dead one. Snapshotting every share first and slicing only the
-    /// write-out keeps the whole graph read inside one tick, which is where it has to be.
-    /// </remarks>
     private async Task InjectPipeGasSidecarsSliced(DrydockStoreContext ctx, IDrydockSlice slice)
     {
         // Nets are de-duplicated by node-group identity: a net has many member pipes and its gas
@@ -1281,11 +1113,7 @@ public sealed partial class DrydockSystem : EntitySystem
         _audio.PlayPvs(consoleComp.TaxReportPrintSound, console.Owner);
     }
 
-    /// <summary>
-    /// Removes each listed component, keeping a deep copy rather than the live instance so an
-    /// aborted store can put the field data back. A bare re-add of a fresh instance would come back
-    /// empty.
-    /// </summary>
+    /// <summary>Removes the listed components, keeping copies so a failed store can restore them.</summary>
     private Task StripListedComponentsSliced(DrydockStoreContext ctx, IDrydockSlice slice)
     {
         return StoreSweep(ctx, slice, DrydockPhase.Strip, StoreStripList, type =>
@@ -1312,9 +1140,7 @@ public sealed partial class DrydockSystem : EntitySystem
         }
     }
 
-    /// <summary>
-    /// Deletes every entity aboard that may not go away with the ship, containers and contents, unless that entity has a valid contraband permit.
-    /// </summary>
+    /// <summary>Deletes contraband aboard, contents included, unless it has a valid permit.</summary>
     private async Task PurgeSavingContrabandSliced(DrydockStoreContext ctx, IDrydockSlice slice)
     {
         var doomed = new List<EntityUid>();
@@ -1360,8 +1186,7 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// Deletes every entity aboard that may not go away with the ship, containers and contents, unless that entity has a valid contraband permit.
-    /// Returns the sale price of all the entities deleted.
+    /// Deletes items removed by ship cleaning and returns their total sale value and count.
     /// </summary>
     private async Task<(int SalePrice, int PurgedCount)> PurgeItemsInCleaningProcess(DrydockStoreContext ctx, IDrydockSlice slice)
     {
@@ -1427,9 +1252,7 @@ public sealed partial class DrydockSystem : EntitySystem
         return true;
     }
 
-    /// <summary>
-    /// Delete xeno artifacts. This ejects any contents the artifact may have and turns it into fragments.
-    /// </summary>
+    /// <summary>Deletes xeno artifacts, ejecting their contents.</summary>
     private async Task PurgeArtifactsSliced(DrydockStoreContext ctx, IDrydockSlice slice)
     {
         var artifacts = new List<EntityUid>();
@@ -1478,8 +1301,8 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// Blanks the starting-map reference on every store aboard (a PDA's uplink store, mostly) and
-    /// returns what was there, so an aborted store can put it back.
+    /// Clears the starting-map link on stores aboard (mostly PDA uplinks), keeping it so a failed
+    /// store can restore it.
     /// </summary>
     private async Task DetachStoreMapsSliced(DrydockStoreContext ctx, IDrydockSlice slice)
     {
@@ -1516,11 +1339,8 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// The organics gate, run three times across the freeze pipeline because occupancy can change
-    /// between database awaits. Every store first lifts any ghost off the hull; an impound then evicts
-    /// and folds the count into <see cref="DrydockStoreContext.Evicted"/>; either path then refuses if
-    /// anyone board-able is still found. Each call site's own comment says why that particular point
-    /// still needs asking.
+    /// Refuses the store if anyone is still aboard. Removes ghosts first; an impound also evicts
+    /// occupants. Called three times because people can board between database awaits.
     /// </summary>
     private bool GateOrganics(
         DrydockStoreContext ctx,
@@ -1538,27 +1358,13 @@ public sealed partial class DrydockSystem : EntitySystem
         return _shipyard.FoundOrganics(gridUid, mobQuery, xformQuery) is not null;
     }
 
-    /// <summary>
-    /// Whether an armed nuke, an active countdown, a singularity, or an anomaly is aboard.
-    /// </summary>
+    /// <summary>Whether an armed nuke, active countdown, singularity or anomaly is aboard.</summary>
     private bool HasHazardAboard(EntityUid gridUid) => CollectHazards(gridUid, new List<EntityUid>(), new List<EntityUid>());
 
     /// <summary>
-    /// Walks the four rare-component world queries that define a hazard aboard <paramref
-    /// name="gridUid"/>: an armed nuke, an active countdown, a singularity, or an anomaly. Each is a
-    /// world query filtered by grid rather than a tree walk, the trade
-    /// <see cref="DrydockFidelitySystem.GridTreeList"/> warns against taken deliberately: these four
-    /// components are rare, so each query visits a handful of entities where a walk would visit the
-    /// whole hull, and its cost grows with how many of them the sector holds rather than with the
-    /// round's entity count. The transform's grid resolves through container nesting, so a nuke
-    /// stashed in a crate still reports the ship.
-    ///
-    /// <para>An anomaly counts for the same reason as a live countdown: its pulse and supercritical
-    /// timers are ordinary data fields that resume on thaw, and it does not come back from a
-    /// document the way it went in.</para>
-    ///
-    /// <para>Countdown carriers go to <paramref name="disarm"/>; the rest go to <paramref
-    /// name="doomed"/>. Returns whether anything was found.</para>
+    /// Finds hazards aboard: armed nukes, active countdowns, singularities and anomalies, including
+    /// ones inside containers. Countdowns go to disarm, the rest to doomed. Returns whether any
+    /// were found.
     /// </summary>
     private bool CollectHazards(EntityUid gridUid, List<EntityUid> doomed, List<EntityUid> disarm)
     {
@@ -1594,22 +1400,10 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// The document's format version, and a hash over the sorted set of prototype ids it references.
-    /// That id set is the drift key: <see cref="DetectDrift"/> reads it at retrieve and in the re-bake
-    /// sweep, after the migration mappings.
+    /// Reads the document's format version and a hash of the prototype ids it uses, which is the
+    /// drift key. Streams the YAML instead of building a tree, which was much slower. Must match
+    /// the old tree-based result exactly, since it's compared across stores.
     /// </summary>
-    /// <remarks>
-    /// <para>Streams the document rather than loading it into a node tree. The two facts wanted here
-    /// live in the top-level <c>meta</c> mapping and in the <c>proto</c> key of each entry of the
-    /// top-level <c>entities</c> sequence, and entities are grouped by prototype, so those keys number
-    /// in the hundreds while the tree under them holds every instance, component and field on the
-    /// ship. Building that tree to read the headers cost 237 ms of a 2.1 s store on a large hull,
-    /// measured across 112 stores 2026-09-09, which was more than a tenth of the whole pipeline.</para>
-    /// <para>The output is contractually identical to the node-tree read it replaces, because the
-    /// fingerprint is persisted on every revision and compared across stores: a different value here
-    /// would read as content drift on ships that had not changed.
-    /// <c>DrydockDriftMetadataTest</c> holds that equality down against a tree-reading oracle.</para>
-    /// </remarks>
     internal static (byte[] Fingerprint, int FormatVersion) ReadDriftMetadata(string yaml)
     {
         var (ids, formatVer) = ReadDriftIds(yaml);
@@ -1617,9 +1411,8 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// The fingerprint's input without the hash: the ordinal-sorted set of non-empty <c>proto</c>
-    /// ids and the <c>meta.format</c> value, 0 where either is absent. The drift detector and the
-    /// re-bake read this rather than the hash, because they need to know which ids moved.
+    /// The sorted prototype ids and format version, without hashing. Drift detection uses this to
+    /// see which ids changed.
     /// </summary>
     internal static (SortedSet<string> Ids, int FormatVersion) ReadDriftIds(string yaml)
     {
@@ -1655,13 +1448,13 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// SHA-256 over the ids joined with '\n'. The set must be ordinal-sorted, as
-    /// <see cref="ReadDriftIds"/> returns it: the value is persisted and compared across stores.
+    /// SHA-256 of the sorted ids joined with newlines. Stored and compared across stores, so don't
+    /// change it.
     /// </summary>
     internal static byte[] DriftFingerprint(SortedSet<string> ids) =>
         SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', ids)));
 
-    /// <summary>Reads <c>format</c> out of the meta mapping, skipping everything else in it.</summary>
+    /// <summary>Reads the format value from the meta section.</summary>
     private static int ReadFormat(IParser parser)
     {
         if (!parser.TryConsume<MappingStart>(out _))
@@ -1685,10 +1478,7 @@ public sealed partial class DrydockSystem : EntitySystem
         return formatVer;
     }
 
-    /// <summary>
-    /// Collects the <c>proto</c> of each prototype group, skipping the instance list under it, which
-    /// is where the document's bulk lives.
-    /// </summary>
+    /// <summary>Collects each prototype group's id, skipping its instances.</summary>
     private static void ReadProtoGroups(IParser parser, SortedSet<string> protos)
     {
         if (!parser.TryConsume<SequenceStart>(out _))
@@ -1723,7 +1513,7 @@ public sealed partial class DrydockSystem : EntitySystem
         }
     }
 
-    /// <summary>The <c>drydock_blob.blob</c> codec. Tests that doctor a stored document use this pair, never a copy.</summary>
+    /// <summary>Compression for stored documents. Tests must use these functions, not copies.</summary>
     internal static byte[] CompressZstd(byte[] input)
     {
         using var output = new MemoryStream();

@@ -4,19 +4,19 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._NF.Shipyard.BUI;
 
-/// <summary>One of the operator's berths as the drydock tab draws it: a slot, and what is in it.</summary>
+/// <summary>A berth as the drydock tab shows it, and the ship in it.</summary>
 [Serializable, NetSerializable]
 public sealed class DrydockBerthInfo
 {
     public int BerthId;
 
-    /// <summary>The stored class text, shown as-is for the same reason the ship's is.</summary>
+    /// <summary>The berth's size class as stored.</summary>
     public string MaxSizeClass = string.Empty;
 
-    /// <summary>What selling this berth returns right now. Zero for a grant.</summary>
+    /// <summary>What selling this berth returns now. Zero for granted berths.</summary>
     public int SellValue;
 
-    /// <summary>What raising this berth one class costs, or null when it is already the largest.</summary>
+    /// <summary>Cost to upgrade one class, or null if already the largest.</summary>
     public int? UpgradePrice;
 
     public string? UpgradeClass;
@@ -25,24 +25,21 @@ public sealed class DrydockBerthInfo
 
     public string? OccupantName;
 
-    /// <summary>The occupant's stored class text, so the row can say "Kestrel · Cutter".</summary>
+    /// <summary>The ship's stored size class.</summary>
     public string? OccupantSizeClass;
 
-    /// <summary>The occupant's row state as text; only a Stored occupant offers Retrieve.</summary>
+    /// <summary>The ship's state; only a stored ship can be retrieved.</summary>
     public string? OccupantState;
 
-    /// <summary>What scrapping the occupant pays right now, or null when no appraisal was captured.</summary>
+    /// <summary>What selling the ship pays now, or null if it has no appraisal.</summary>
     public int? OccupantSellPrice;
 
-    /// <summary>
-    /// The appraisal that price was cut from, so the sale prompt can say what fraction of the hull's
-    /// worth the scrap pays. Null whenever <see cref="OccupantSellPrice"/> is.
-    /// </summary>
+    /// <summary>The appraisal the sell price comes from. Null when the sell price is.</summary>
     public int? OccupantAppraisal;
 
     public int? OccupantRetrieveTax;
 
-    /// <summary>When the occupant is in escrow: the standing offer, who it went to, and how long it has left.</summary>
+    /// <summary>When the ship is offered to someone: the offer, who it's for and the time left.</summary>
     public long? OccupantTransferId;
 
     public string? OccupantOfferedTo;
@@ -82,8 +79,7 @@ public sealed class DrydockBerthInfo
 }
 
 /// <summary>
-/// The ship on the inserted card's deed, as the card at the top of the tab draws it: the one ship
-/// the operator has out, and where it can go. Null when the card carries no deed.
+/// The ship on the inserted card's deed and where it can go. Null when the card has no deed.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed class DrydockDeedShipInfo
@@ -92,23 +88,19 @@ public sealed class DrydockDeedShipInfo
 
     public string? SizeClass;
 
-    /// <summary>Minutes since the ship was retrieved, or null for a hull that has never been stored.</summary>
+    /// <summary>Minutes since the ship was retrieved, or null if it has never been stored.</summary>
     public int? MinutesOut;
 
     /// <summary>
-    /// The berth a plain Store lands in: the ship's own last berth if it is free and fits, else
-    /// the smallest free berth that fits. Null when nothing fits, which is what disables Store.
+    /// Berth a plain Store uses: the ship's last berth if free and it fits, otherwise the smallest
+    /// that fits. Null disables Store.
     /// </summary>
     public int? DefaultBerthId;
 
-    /// <summary>Every free berth the hull fits, for the dropdown beside Store.</summary>
+    /// <summary>Every free berth the ship fits, for the Store dropdown.</summary>
     public List<int> FittingBerthIds = new();
 
-    /// <summary>
-    /// Whether the ship is docked to the station this console belongs to. A store is a hand-over
-    /// at a berth, not a remote command, so this is what disables Store for a ship left out in
-    /// space; the server refuses the store regardless.
-    /// </summary>
+    /// <summary>Whether the ship is docked to this console's station. Store needs it.</summary>
     public bool Docked;
 
     public DrydockDeedShipInfo(string name, string? sizeClass, int? minutesOut, int? defaultBerthId, List<int> fittingBerthIds, bool docked)
@@ -123,8 +115,8 @@ public sealed class DrydockDeedShipInfo
 }
 
 /// <summary>
-/// A ship the operator's account owns that is out in the world, for the card that moves its deed
-/// onto the inserted card. Only sent while the inserted card carries no deed.
+/// A ship of the operator's that is out in the world, so its deed can be moved onto the inserted
+/// card.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed class DrydockReissueShipInfo
@@ -141,11 +133,7 @@ public sealed class DrydockReissueShipInfo
     }
 }
 
-/// <summary>
-/// An offer addressed to the operator, as the alert on their tab draws it. Carries the offering
-/// account's id only so the client can refuse to draw the offerer's own offers as alerts; the
-/// server holds the real offer and decides everything about it.
-/// </summary>
+/// <summary>A transfer offer to the operator, shown as an alert on their tab.</summary>
 [Serializable, NetSerializable]
 public sealed class DrydockTransferOfferInfo
 {
@@ -156,10 +144,10 @@ public sealed class DrydockTransferOfferInfo
     public string OfferedBy = string.Empty;
     public Guid OfferedByUserId;
 
-    /// <summary>The berth the ship lands in if accepted now, or null when nothing fits any more.</summary>
+    /// <summary>Berth the ship lands in if accepted now, or null if none fits.</summary>
     public int? LandsInBerthId;
 
-    /// <summary>Read from the persisted deadline, so every console shows the same clock.</summary>
+    /// <summary>Seconds left on the offer, the same on every console.</summary>
     public int SecondsLeft;
 
     public DrydockTransferOfferInfo(long transferId, Guid shipId, string shipName, string? sizeClass, string offeredBy, Guid offeredByUserId, int? landsInBerthId, int secondsLeft)
@@ -176,8 +164,8 @@ public sealed class DrydockTransferOfferInfo
 }
 
 /// <summary>
-/// A captain online right now, for the transfer picker: their account, the name to show, and the
-/// classes of their free berths so the picker can grey the ones with nowhere to put the ship.
+/// An online captain for the transfer picker, with their free berth classes to grey out ones with
+/// no room.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed class DrydockCaptainInfo

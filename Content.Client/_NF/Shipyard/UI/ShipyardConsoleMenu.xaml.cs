@@ -64,9 +64,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
     private bool _drydockEnabled;
 
-    /// <summary>
-    /// The viewing account
-    /// </summary>
+    /// <summary>The viewing account.</summary>
     public Guid? LocalUserId;
 
     private float _sinceState;
@@ -75,13 +73,13 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     // Progress bar indicator
     private readonly PendingOp _store = new();
 
-    /// <summary>How long the indicator runs without a word from the server before giving the button back.</summary>
+    /// <summary>Seconds without a server update before the indicator gives the button back.</summary>
     private const float StoreFeedbackTimeout = 30f;
 
-    /// <summary>The last deed ship drawn, so the timeout can put the card back as it was.</summary>
+    /// <summary>The last deed ship drawn, so a timeout can restore the card.</summary>
     private DrydockDeedShipInfo? _lastDeedShip;
 
-    /// <summary>Triad: the ship the operator has out when the card in the slot carries no deed, drawn on the same card with Transfer deed.</summary>
+    /// <summary>Triad: the ship the operator has out when the inserted card has no deed.</summary>
     private DrydockReissueShipInfo? _lastReissueShip;
 
     // Retrieve is the same shape on the details button, drawn only while the details show the ship
@@ -89,13 +87,13 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     private readonly PendingOp _retrieve = new();
     private Guid? _retrievingShip;
 
-    /// <summary>The state said a store or retrieve is running at this console, so Retrieve stays greyed whichever berth is picked.</summary>
+    /// <summary>Whether a store or retrieve is running here, which keeps Retrieve greyed.</summary>
     private bool _operationRunning;
 
-    /// <summary>The berth the details show, as the last state had it, or null with none picked.</summary>
+    /// <summary>The berth shown in the details panel, or null.</summary>
     private DrydockBerthInfo? _selectedBerth;
 
-    /// <summary>The berth rows of the last build, for moving the selection without rebuilding them.</summary>
+    /// <summary>The berth rows from the last build, so the selection can move without a rebuild.</summary>
     private readonly List<DrydockBerthRow> _berthRows = new();
 
     private readonly List<BaseWindow> _openPrompts = new();
@@ -109,29 +107,23 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     private DrydockImportRow? _importingRow;
 
     /// <summary>
-    /// Triad: the state shared by a pending store, retrieve or import — elapsed seconds since the
-    /// last sign of life (-1 while nothing is pending), the last percent reported, and the shared
-    /// timeout. Deliberately owns none of the per-operation side effects: which button's text
-    /// changes, which rows get disabled, and how a timeout is drawn away differ between the three
-    /// and stay in their own thin wrappers below.
+    /// Triad: progress shared by a pending store, retrieve or import: elapsed time, last percent
+    /// and the timeout. Each operation handles its own buttons.
     /// </summary>
     private sealed class PendingOp
     {
-        /// <summary>Seconds since the last sign of life, or -1 while nothing is pending.</summary>
+        /// <summary>Seconds since the last update, or -1 when nothing is pending.</summary>
         public float Elapsed = -1f;
 
-        /// <summary>The last percent reported, or null before the first one (or for import, which never gets one).</summary>
+        /// <summary>The last percent reported, or null before the first (import never reports one).</summary>
         public int? Percent;
 
-        /// <summary>
-        /// The percent and dot count the indicator text was last built from, or null when it has
-        /// not been drawn since the op began or since something else rewrote the button.
-        /// </summary>
+        /// <summary>The percent and dot count last drawn, or null if not drawn yet.</summary>
         private (int? Percent, int Dots)? _drawn;
 
         public bool Active => Elapsed >= 0f;
 
-        /// <summary>Starts the clock at zero with no percent yet. The caller's own button/row side effects follow.</summary>
+        /// <summary>Starts the clock at zero.</summary>
         public void Begin()
         {
             Elapsed = 0f;
@@ -140,9 +132,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         }
 
         /// <summary>
-        /// Whether this frame's indicator text differs from the last one drawn, recording it when it
-        /// does. <paramref name="dots"/> is the dot count to draw while no percent has arrived. Label
-        /// text has no equality check, so assigning the same string still re-measures the button.
+        /// Whether the indicator text changed since it was last drawn. Avoids re-measuring the
+        /// button every frame.
         /// </summary>
         public bool NeedsRedraw(out int dots)
         {
@@ -155,17 +146,15 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             return true;
         }
 
-        /// <summary>Forgets the last drawn text, for a caller that has just rewritten the button itself.</summary>
+        /// <summary>Forgets the last drawn text after the caller rewrote the button.</summary>
         public void InvalidateDrawn()
         {
             _drawn = null;
         }
 
         /// <summary>
-        /// A live report, ignored while nothing is pending, so a report that lands after the answer
-        /// changes nothing. Resets the elapsed clock by default, matching a message from the server;
-        /// pass <paramref name="resetElapsed"/> false for store's state-seed path, which must not
-        /// restart the timeout on every unrelated console refresh.
+        /// Records a progress update; ignored when nothing is pending. Pass resetElapsed false to
+        /// keep the timeout running.
         /// </summary>
         public void SetPercent(int? percent, bool resetElapsed = true)
         {
@@ -177,7 +166,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             Percent = percent;
         }
 
-        /// <summary>Advances the clock by one frame; returns true the instant it crosses the timeout, clearing itself in the same step.</summary>
+        /// <summary>Advances the clock; returns true once, when the timeout is hit.</summary>
         public bool Tick(float dt)
         {
             if (!Active)
@@ -204,18 +193,18 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     private readonly List<(DrydockBerthRow Row, int Seconds)> _escrowRows = new();
     private List<DrydockCaptainInfo> _lastCaptains = new();
 
-    /// <summary>The offers addressed to the viewer, as the last state listed them.</summary>
+    /// <summary>Offers made to the viewer, from the last state.</summary>
     private List<DrydockTransferOfferInfo> _lastOffers = new();
 
-    /// <summary>The operator's ships in the impound lot, as the last state listed them.</summary>
+    /// <summary>The operator's impounded ships, from the last state.</summary>
     private List<DrydockImpoundedShipInfo> _lastImpounded = new();
 
-    /// <summary>The balance the last state carried, which is what greys Reclaim on a fee it cannot cover.</summary>
+    /// <summary>The operator's balance, used to grey Reclaim when the fee is too high.</summary>
     private int _lastBalance;
 
     private DrydockImpoundedShipInfo? _reclaiming;
 
-    /// <summary>How long an offer stands, for the sentence in the transfer prompt.</summary>
+    /// <summary>Transfer offer length in minutes, for the transfer prompt.</summary>
     private int _offerMinutes;
     private readonly List<VesselSize> _categoryStrings = new();
     private readonly List<VesselClass> _classStrings = new();
@@ -369,22 +358,19 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     private List<StoredShipInfo> _lastShips = new();
     private List<DrydockBerthInfo> _lastBerths = new();
 
-    /// <summary>The empty berths of the last state in berth order, derived once per state for Store, the impound pickers and the summary.</summary>
+    /// <summary>Empty berths from the last state, in berth order.</summary>
     private List<DrydockBerthInfo> _freeBerths = new();
 
-    /// <summary>
-    /// The berths an offer on the tab would land in, each with the first such offer's ship name,
-    /// derived once per state from <see cref="_lastOffers"/>.
-    /// </summary>
+    /// <summary>Berths an incoming offer would land in, with that offer's ship name.</summary>
     private Dictionary<int, string> _incoming = new();
 
-    /// <summary>The civilian ships the account had out in the world as of the last state.</summary>
+    /// <summary>The account's civilian ships out in the world, from the last state.</summary>
     private List<DrydockReissueShipInfo> _shipsOut = new();
 
-    /// <summary>Triad: legacy import. The saves the server last agreed to take.</summary>
+    /// <summary>Triad: the legacy saves the server accepts.</summary>
     private List<DrydockImportShipInfo> _lastImportable = new();
 
-    /// <summary>Triad: legacy import. Raised with the file id and the ship's name, for the prompt.</summary>
+    /// <summary>Triad: raised with the file id and ship name when Import is pressed.</summary>
     public event Action<string, string>? OnImport;
 
 
@@ -792,9 +778,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     }
 
     /// <summary>
-    /// Triad: the card at the top. It names the ship, and beside it says why Store is greyed on the
-    /// free berths below, or how far along a store is. With a blank card in the slot and a ship out,
-    /// the same card names that ship and offers Transfer deed instead.
+    /// Triad: the deed card at the top. Names the ship and why Store is unavailable, or the store's
+    /// progress. With a blank card and a ship out, offers Transfer deed instead.
     /// </summary>
     private void PopulateDeedShip(DrydockDeedShipInfo? ship, int? progressPercent = null)
     {
@@ -853,11 +838,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     }
 
     /// <summary>
-    /// Triad: the one button on a free berth's row: Store for the ship on the card, or Store reclaim
-    /// while Reclaim is waiting for a berth, which outranks it. Every free berth shows it, so a berth
-    /// too small says so rather than vanishing. Store is greyed while the ship is not docked here;
-    /// an impounded ship is not docked anywhere, so that does not apply to a reclaim. Taking the
-    /// berth an offer on the tab would land in takes it from the offer, and that row says so on hover.
+    /// Triad: the Store button on each free berth, or Store reclaim during a reclaim. Greyed when
+    /// the ship isn't docked here or doesn't fit.
     /// </summary>
     private void DrawStoreButtons()
     {
@@ -882,10 +864,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     }
 
     /// <summary>
-    /// Triad: drydock tab. The server's own figure for the store or retrieve this client asked for,
-    /// pushed to the operator who pressed rather than published to the console. It doubles as the
-    /// sign of life the timeout is measured against, so a store that keeps reporting never hands
-    /// the button back while it is still running.
+    /// Triad: a progress update from the server. Also counts as a sign of life for the timeout.
     /// </summary>
     public void SetDrydockProgress(DrydockProgressKind kind, int percent)
     {
@@ -904,10 +883,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     }
 
     /// <summary>
-    /// The press landed and the server has gone quiet to do the work. The buttons are taken away
-    /// while it runs so a second press cannot be mistaken for the first not having registered. A
-    /// second store is refused server-side by the in-progress sentinel regardless; this is about
-    /// the operator knowing what is happening.
+    /// Hides the store buttons while a store runs, so a second press isn't mistaken for a missed
+    /// one.
     /// </summary>
     private void BeginStoreFeedback()
     {
@@ -916,11 +893,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         DrawStoreButtons();
     }
 
-    /// <summary>
-    /// The retrieve counterpart: Retrieve is taken away for every berth, since one card takes one
-    /// ship and the server would refuse a second anyway, and the button says what is happening
-    /// while the details show that ship, until the next state redraws the list.
-    /// </summary>
+    /// <summary>Hides Retrieve on every berth while a retrieve runs.</summary>
     private void BeginRetrieveFeedback(Guid shipId)
     {
         _retrieve.Begin();
@@ -944,12 +917,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         NoImportsLabel.Visible = importable.Count == 0;
     }
 
-    /// <summary>
-    /// The import counterpart of <see cref="BeginRetrieveFeedback"/>, called by the interface once the
-    /// operator has confirmed and the payload is actually on its way - not when the button is first
-    /// pressed, since the prompt in between is still cancellable. Every Import on the list is taken
-    /// away, because the console takes one at a time and the server refuses the second regardless.
-    /// </summary>
+    /// <summary>Hides every Import button once a confirmed import is sent.</summary>
     public void BeginImportFeedback(string fileId)
     {
         _import.Begin();
@@ -964,8 +932,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     }
 
     /// <summary>
-    /// Triad: one row per berth; selecting a row shows its details. Selection persists by berth
-    /// number until the berth is removed. A berth with an incoming offer shows what is arriving.
+    /// Triad: one row per berth; selecting one shows its details. The selection stays until the
+    /// berth is gone.
     /// </summary>
     private void PopulateBerths(List<DrydockBerthInfo> berths, bool canRetrieve)
     {
@@ -1236,7 +1204,9 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         return button;
     }
 
-    /// <summary>Triad: Buy berth drops the class ladder with its prices.</summary>
+    /// <summary>
+    /// Triad: the Buy berth menu with prices, greying classes the character's limits block.
+    /// </summary>
     private void PopulateBuyMenu(Dictionary<string, int> prices)
     {
         BuyBerthButton.SetItems(prices.Select(pair =>
@@ -1278,8 +1248,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     }
 
     /// <summary>
-    /// Triad: the picker for Transfer…, filled from the captains the last state listed with how
-    /// many free berths each has, greyed when none of them would take the ship. Offer commits.
+    /// Triad: the Transfer picker, listing online captains and greying those with no berth that
+    /// fits.
     /// </summary>
     private void OpenTransferPicker(Guid shipId, string shipName, string? shipClass, int berthId)
     {
@@ -1308,7 +1278,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             items).OpenCentered();
     }
 
-    /// <summary>Triad: the picker for Move…, listing the operator's other empty berths the ship fits.</summary>
+    /// <summary>Triad: the Move picker, listing the operator's other empty berths that fit.</summary>
     private void OpenMovePicker(Guid shipId, string shipName, List<DrydockBerthInfo> targets)
     {
         var items = targets
@@ -1401,13 +1371,9 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     }
 
     /// <summary>
-    /// Triad: one card per ship of the operator's in the impound lot, to the Impound artboard: the
-    /// name, class and tag, then the reason it was taken and the fee on two labelled lines, and
-    /// beside them Reclaim and Abandon… behind a name-typed prompt. Reclaim only arms the free
-    /// berths below with Store reclaim, which is what spends the fee, and turns into Cancel until
-    /// one is pressed. It greys on a fee the balance cannot cover or with no berth that fits, and a
-    /// warning line says why. A locked card draws the reason, says an admin holds it, and offers
-    /// neither, to the ImpoundLocked artboard.
+    /// Triad: one card per impounded ship with its reason, fee, Reclaim and Abandon. Reclaim is
+    /// greyed when the fee is too high or no berth fits. A locked impound shows that an admin holds
+    /// it.
     /// </summary>
     private void PopulateImpounds()
     {
@@ -1521,12 +1487,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         }
     }
 
-    /// <summary>
-    /// Triad: the card scaffold shared by an impound and a transfer alert - a bordered, filled
-    /// panel holding a horizontal row, with the vertical text column the caller fills sitting
-    /// alongside it. Only the border/fill colour is parameterised; the headline and everything
-    /// past it is the caller's own, so it stays with them.
-    /// </summary>
+    /// <summary>Triad: the bordered card layout shared by impound and transfer alerts.</summary>
     private static (PanelContainer Panel, BoxContainer Line, BoxContainer Text) Card(Color borderColor, Color fillColor)
     {
         var panel = new PanelContainer
@@ -1547,7 +1508,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         return (panel, line, text);
     }
 
-    /// <summary>Triad: arms the free berths for a reclaim, or with null puts them back to Store.</summary>
+    /// <summary>Triad: switches free berths to Store reclaim, or back to Store with null.</summary>
     private void SetReclaiming(DrydockImpoundedShipInfo? ship)
     {
         _reclaiming = ship;
@@ -1570,10 +1531,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     }
 
     /// <summary>
-    /// Triad: one alert per offer addressed to the operator, drawn as a line in the escrow amber:
-    /// who offers what and where it lands, the clock, Accept, Decline. The last-berth warning
-    /// sits under the first line whenever taking the ship would leave one of the operator's own
-    /// with nowhere to dock; Accept is disabled outright when no free berth fits.
+    /// Triad: one alert per incoming offer with Accept and Decline. Accept is disabled when no
+    /// berth fits, with a warning if taking it would use your last free berth.
     /// </summary>
     private void PopulateOffers()
     {

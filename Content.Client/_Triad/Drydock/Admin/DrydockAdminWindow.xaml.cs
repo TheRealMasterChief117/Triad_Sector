@@ -16,16 +16,13 @@ using Robust.Client.UserInterface.XAML;
 namespace Content.Client._Triad.Drydock.Admin;
 
 /// <summary>
-/// The main drydock admin window: every player's timeline, filtered and searched like the admin
-/// logs. Ship, player and berth names are links that open their own windows.
+/// Main drydock admin window: every player's timeline, with filters and search. Names link to their
+/// own windows.
 /// </summary>
 [GenerateTypedNameReferences]
 public sealed partial class DrydockAdminWindow : FancyWindow, ILinkClickHandler, IDrydockAdminView
 {
-    /// <summary>
-    /// The action checkboxes and the <c>DrydockAuditAction</c> names each one shows. Every action
-    /// is in exactly one group.
-    /// </summary>
+    /// <summary>Action filter checkboxes and the audit actions each one covers.</summary>
     public static readonly (string Key, string[] Actions)[] ActionGroups =
     {
         ("saved", new[] { "Store" }),
@@ -51,7 +48,7 @@ public sealed partial class DrydockAdminWindow : FancyWindow, ILinkClickHandler,
     private int? _round;
     private bool _ascending;
 
-    /// <summary>Raised when the view closes for good, as a window or popped out.</summary>
+    /// <summary>Raised when the view closes for good.</summary>
     public event Action? ViewClosed;
 
     public DrydockAdminWindow(DrydockAdminEui eui)

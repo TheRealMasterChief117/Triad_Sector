@@ -20,9 +20,8 @@ using Robust.Shared.Utility;
 namespace Content.Client._Triad.Drydock.Admin;
 
 /// <summary>
-/// What the three drydock admin windows draw alike: links, timeline rows, berth rows and the
-/// greyed-button look. Strings use interpolation, never string.Format, which fails ILVerify in a
-/// Release client.
+/// Drawing helpers shared by the drydock admin windows. Use string interpolation, not
+/// string.Format, which fails ILVerify in Release.
 /// </summary>
 internal static class DrydockAdminUi
 {
@@ -64,10 +63,7 @@ internal static class DrydockAdminUi
         BorderThickness = new Thickness(2),
     };
 
-    /// <summary>
-    /// A greyed button as the drydock draws it: clear, a thin border and dim text. Nano's own
-    /// disabled look vanishes against these panels.
-    /// </summary>
+    /// <summary>Greyed-out button style; the default disabled look is invisible on these panels.</summary>
     private static readonly StyleBoxFlat DisabledButtonBox = CreateDisabledButtonBox();
     private static readonly Color DisabledButtonText = Color.FromHex("#6a6a6a");
 
@@ -159,14 +155,14 @@ internal static class DrydockAdminUi
         /// <summary>Every player: each row names its ship and the ship's owner.</summary>
         Main,
 
-        /// <summary>One ship: the ship goes without saying, berths switch to the Berths tab.</summary>
+        /// <summary>One ship: berths are shown on the Berths tab instead.</summary>
         Ship,
 
-        /// <summary>One player: each row names its ship, the owner goes without saying.</summary>
+        /// <summary>One player: each row names its ship.</summary>
         Player,
     }
 
-    /// <summary>The words a row is searched by in the ship and player windows.</summary>
+    /// <summary>The text a row is searched by.</summary>
     public static string SearchText(DrydockAdminAuditDto e)
     {
         // An explicit array: the params-span overload trips the client sandbox's IL check.
@@ -300,7 +296,7 @@ internal static class DrydockAdminUi
         BorderThickness = new Thickness(0, 0, 0, 1),
     };
 
-    /// <summary>The ship's character now, or null when the ship has no record any more.</summary>
+    /// <summary>The ship's current character, or null if the ship no longer exists.</summary>
     public static string? CharacterText(DrydockAdminAuditDto e)
     {
         if (!e.HasCharacter)
@@ -315,9 +311,8 @@ internal static class DrydockAdminUi
     // ---------------------------------------------------------------- Berths
 
     /// <summary>
-    /// The owner's berths, drawn by the row the player's console uses. With a ship, the menus act on
-    /// it, its berth is outlined, and a berth holding another character's ship is faded. Without
-    /// one, the menus only delete.
+    /// Draws the owner's berths. With a ship given, the menus act on that ship; otherwise they only
+    /// delete.
     /// </summary>
     public static void BuildBerths(
         Container container,

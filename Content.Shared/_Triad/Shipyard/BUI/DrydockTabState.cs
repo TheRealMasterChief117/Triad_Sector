@@ -4,100 +4,67 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._NF.Shipyard.BUI;
 
-/// <summary>
-/// Triad: drydock tab. Everything the tab draws, as one value: the lists a refresh reads from the
-/// database, the access and reissue flags read from the world at the same swap, the cvar-driven
-/// fields (<see cref="DrydockEnabled"/>, <see cref="BerthPrices"/>, <see cref="TransferOfferMinutes"/>)
-/// recomputed on every publish, and the live store/retrieve percentage that outlives any one
-/// refresh. One field on <c>ShipyardConsoleInterfaceState</c> and one cache on
-/// <c>ShipyardConsoleComponent</c> in place of the nine constructor parameters, five
-/// post-construction fields and (all but one of) the eleven <c>Cached*</c> fields this replaces.
-/// </summary>
+/// <summary>Triad: everything the drydock tab shows.</summary>
 [Serializable, NetSerializable]
 public sealed record DrydockTabState
 {
-    /// <summary>
-    /// Whether the drydock tab is offered at all. The master switch is server-only, so the client
-    /// cannot read it and has to be told; without this the console would show a tab whose every
-    /// button comes back refused.
-    /// </summary>
+    /// <summary>Whether the drydock tab is shown at all.</summary>
     public bool DrydockEnabled;
 
     public List<StoredShipInfo> StoredShips;
 
-    /// <summary>The operator's berths, occupants included.</summary>
+    /// <summary>The operator's berths and the ships in them.</summary>
     public List<DrydockBerthInfo> Berths;
 
-    /// <summary>Berth purchase price per size class name, for the buy control.</summary>
+    /// <summary>Berth price per size class.</summary>
     public Dictionary<string, int> BerthPrices;
 
-    /// <summary>Every standing offer addressed to the operator, oldest deadline first.</summary>
+    /// <summary>Offers made to the operator, soonest deadline first.</summary>
     public List<DrydockTransferOfferInfo> TransferOffers;
 
-    /// <summary>The captains online right now, for the transfer picker.</summary>
+    /// <summary>Captains online now, for the transfer picker.</summary>
     public List<DrydockCaptainInfo> Captains;
 
     /// <summary>
-    /// The account that owns the ship on the inserted card's deed, or null when the card carries
-    /// no deed to a live ship. The client compares it with its own account and covers the drydock
-    /// tab with the lockout when they differ. Presentation only: the server refuses every message
-    /// the lockout hides, and the id is already networked on the ship's ownership component.
+    /// Owner of the ship on the inserted card's deed. The tab is locked when it isn't the operator.
     /// </summary>
     public Guid? DeedOwnerUserId;
 
-    /// <summary>The ship on the inserted card's deed and the berths it can go into, or null.</summary>
+    /// <summary>The ship on the inserted card's deed and the berths it can go into.</summary>
     public DrydockDeedShipInfo? DeedShip;
 
-    /// <summary>
-    /// How long a transfer offer stands, in whole minutes, for the sentence in the transfer
-    /// prompt. The cvar behind it is server-only, so the client has to be told.
-    /// </summary>
+    /// <summary>Transfer offer length in minutes, for the transfer prompt.</summary>
     public int TransferOfferMinutes;
 
-    /// <summary>
-    /// Legacy saves on this client's disk that the server will accept; empty until the client's
-    /// manifest is answered, and empty for good when legacy import is switched off.
-    /// </summary>
+    /// <summary>Legacy saves on this client the server will accept.</summary>
     public List<DrydockImportShipInfo> ImportableShips = new();
 
     public bool ImportEnabled;
 
-    /// <summary>The operator's ships in the impound lot, for the cards above the berth list.</summary>
+    /// <summary>The operator's impounded ships.</summary>
     public List<DrydockImpoundedShipInfo> ImpoundedShips = new();
 
     /// <summary>
-    /// How far along the store or retrieve running at this console is, or null when nothing is
-    /// running. The live figure also travels by message, aimed at the operator who pressed; this
-    /// is the reopen path alone, so a console opened mid-store draws the indicator instead of a
-    /// live Store button over one already running.
+    /// Progress of the store or retrieve running here, or null. Lets a console reopened mid-store
+    /// show progress.
     /// </summary>
     public int? StoreProgressPercent;
 
     /// <summary>
-    /// The operator is barred from the drydock (TDF, TFA and the other voucher-issued roles),
-    /// which covers the tab with the access-denied screen. The server refuses every drydock
-    /// message from a barred operator regardless.
+    /// Whether the operator is barred from the drydock (voucher roles such as TDF and TFA).
     /// </summary>
     public bool DrydockOperatorBarred;
 
     /// <summary>
-    /// The civilian ships the operator's account has out in the world. Buying or retrieving
-    /// another is refused while this is not empty, so the purchase and retrieve buttons grey on it.
+    /// The operator's civilian ships out in the world. Buying or retrieving another is blocked
+    /// while any are out.
     /// </summary>
     public List<DrydockReissueShipInfo> ShipsOut = new();
 
-    /// <summary>
-    /// Whether the inserted card can take a deed moved onto it: an ID card, not a voucher,
-    /// carrying no deed. When it can, the deed card at the top names the ship in
-    /// <see cref="ShipsOut"/> and offers Transfer deed in Store's place.
-    /// </summary>
+    /// <summary>Whether the inserted card can take a moved deed: an ID card without one.</summary>
     public bool CanReissueToCard;
 
-    /// <summary>
-    /// What the footer's sale button does with the deed on the inserted card. Filled whether or not
-    /// the drydock is on, since the footer is drawn either way. The server refuses a sale the button
-    /// would not have offered.
-    /// </summary>
+    /// <summary>What the footer's sell button does with the deed on the inserted card.</summary>
     public ShipyardDeedSale DeedSale;
 
     /// <summary>Berth classes the operator's character owns, counted by its limits.</summary>
@@ -125,7 +92,7 @@ public sealed record DrydockTabState
         TransferOfferMinutes = transferOfferMinutes;
     }
 
-    /// <summary>The tab before anything has ever been read: no console found, or nothing cached yet.</summary>
+    /// <summary>The tab before anything has been loaded.</summary>
     public static readonly DrydockTabState Empty = new(
         drydockEnabled: false,
         storedShips: new(),
@@ -138,19 +105,19 @@ public sealed record DrydockTabState
         transferOfferMinutes: 0);
 }
 
-/// <summary>Triad: the footer sale button's mode for the deed on the inserted card.</summary>
+/// <summary>Triad: what the footer's sell button does with the deed on the inserted card.</summary>
 [Serializable, NetSerializable]
 public enum ShipyardDeedSale : byte
 {
-    /// <summary>No deed to a live ship on the card: the button is drawn greyed.</summary>
+    /// <summary>No deed to a live ship; the button is greyed.</summary>
     None = 0,
 
-    /// <summary>A hull that has never been loaded, a hull the drydock cannot hold (a faction hull bought with cash), or the drydock is off.</summary>
+    /// <summary>Sells the ship: never loaded, not storable in the drydock, or the drydock is off.</summary>
     Sell = 1,
 
-    /// <summary>A hull issued on a voucher: handed back for nothing, and the voucher is burned.</summary>
+    /// <summary>A voucher ship: returned for nothing and the voucher is used up.</summary>
     Return = 2,
 
-    /// <summary>A loaded civilian hull with the drydock on: stored, then sold from the drydock tab. No footer button.</summary>
+    /// <summary>A civilian ship with the drydock on: store it, then sell it from the drydock tab.</summary>
     StoreFirst = 3,
 }

@@ -20,11 +20,7 @@ using Robust.Shared.Utility;
 
 namespace Content.Client._Triad.Drydock.Admin;
 
-/// <summary>
-/// One player: their characters with each character's ships, every berth they own, and one
-/// timeline across all of it. A ship opens its own window; berths only grant and delete here,
-/// since moving a ship into one is done from that ship's window.
-/// </summary>
+/// <summary>Admin view of one player: characters, their ships, berths and a combined timeline.</summary>
 [GenerateTypedNameReferences]
 public sealed partial class DrydockPlayerWindow : FancyWindow, ILinkClickHandler, IDrydockAdminView
 {
@@ -36,13 +32,13 @@ public sealed partial class DrydockPlayerWindow : FancyWindow, ILinkClickHandler
 
     private DrydockAdminPlayerViewDto? _view;
 
-    /// <summary>The character slot each filter entry stands for; entry 0 is every character.</summary>
+    /// <summary>Character slot for each filter entry; entry 0 is every character.</summary>
     private readonly List<int?> _filterSlots = new();
     private int _filterId;
 
     public Guid UserId { get; }
 
-    /// <summary>Raised when the view closes for good, as a window or popped out.</summary>
+    /// <summary>Raised when the view closes for good.</summary>
     public event Action? ViewClosed;
 
     public DrydockPlayerWindow(DrydockAdminEui eui, Guid userId)
@@ -126,7 +122,7 @@ public sealed partial class DrydockPlayerWindow : FancyWindow, ILinkClickHandler
             () => _filterId > 0 && _filterId < _filterSlots.Count ? _filterSlots[_filterId] : null));
     }
 
-    /// <summary>Every slot that has a character or a ship, in the order the characters come.</summary>
+    /// <summary>Every slot that has a character or a ship.</summary>
     private static List<int?> Slots(DrydockAdminPlayerViewDto view)
     {
         var slots = view.Characters.Select(c => c.Slot).ToList();

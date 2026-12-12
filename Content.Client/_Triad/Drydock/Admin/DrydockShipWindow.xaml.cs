@@ -22,9 +22,8 @@ using Robust.Shared.Utility;
 namespace Content.Client._Triad.Drydock.Admin;
 
 /// <summary>
-/// One ship: where it is now, who owns it, every action on it, its notes, and its timeline and
-/// owner's berths on tabs. Every action is always in the row; one the state refuses is greyed with
-/// the reason as its tooltip. The server checks each choice again on receipt.
+/// Admin view of one ship: location, owner, actions, notes, timeline and berths. Unavailable
+/// actions are greyed with the reason as a tooltip.
 /// </summary>
 [GenerateTypedNameReferences]
 public sealed partial class DrydockShipWindow : FancyWindow, ILinkClickHandler, IDrydockAdminView
@@ -40,7 +39,7 @@ public sealed partial class DrydockShipWindow : FancyWindow, ILinkClickHandler, 
 
     public Guid ShipGuid { get; }
 
-    /// <summary>Raised when the view closes for good, as a window or popped out.</summary>
+    /// <summary>Raised when the view closes for good.</summary>
     public event Action? ViewClosed;
 
     public DrydockShipWindow(DrydockAdminEui eui, Guid shipGuid)
@@ -330,7 +329,7 @@ public sealed partial class DrydockShipWindow : FancyWindow, ILinkClickHandler, 
             verb.HorizontalExpand = true;
     }
 
-    /// <summary>The rarer actions: impound, vacate, the other characters, older revisions, delete.</summary>
+    /// <summary>Less common actions: impound, vacate, change character, older revisions, delete.</summary>
     private List<DrydockMenuButton.Item> MoreItems(DrydockAdminShipViewDto view)
     {
         var ship = view.Ship;
@@ -437,7 +436,7 @@ public sealed partial class DrydockShipWindow : FancyWindow, ILinkClickHandler, 
         return button;
     }
 
-    /// <summary>The owner's berths as targets. An unusable one stays listed and says why.</summary>
+    /// <summary>The owner's berths as move targets; unusable ones show why.</summary>
     private static List<DrydockMenuButton.Item> BerthTargets(DrydockAdminShipViewDto view, Action<int> pick)
     {
         var items = new List<DrydockMenuButton.Item>();

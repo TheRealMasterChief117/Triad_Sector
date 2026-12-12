@@ -15,27 +15,17 @@ using Robust.Shared.IoC;
 namespace Content.Server._Triad.Drydock;
 
 /// <summary>
-/// Every database query the drydock owns. It goes through
-/// <see cref="IServerDbManager.RunTriadDbCommand{T}"/> rather than adding methods to
-/// <see cref="IServerDbManager"/> itself, which is the seam this fork already uses for
-/// feature-owned stores: the queries here make no sense in core, and keeping them out of an
-/// upstream file means an upstream pull conflicts on nothing.
+/// All drydock database queries. Runs through RunTriadDbCommand so upstream database files stay
+/// untouched.
 /// </summary>
 public sealed partial class DrydockStore
 {
     [Dependency] private IServerDbManager _db = default!;
 
-    /// <summary>
-    /// The sale price lives only in the ShipSold audit row's reason text; this reads it back for
-    /// the admin panel and the restore-from-sale dialog.
-    /// </summary>
+    /// <summary>Reads the sale price back out of a ShipSold audit reason.</summary>
     private static readonly Regex SoldForPattern = new(@"sold for (\d+)", RegexOptions.Compiled);
 
-    /// <summary>
-    /// Reads the sale price back out of a ShipSold audit row's reason text, the one place
-    /// <see cref="SoldForPattern"/> is applied. Null when the row carries no reason or the reason
-    /// does not match, which "sold for N" always does for a row this store wrote.
-    /// </summary>
+    /// <summary>The sale price from a ShipSold audit reason, or null if it has none.</summary>
     private static int? ParseSoldPrice(string? reason)
     {
         if (reason == null)
@@ -46,11 +36,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Appends one timeline row. Every audit insert in this file goes through here so the set of
-    /// columns a row can carry, and their null-ness when a call site has nothing for one, stays in
-    /// one place. <paramref name="createdAt"/> is required rather than defaulted to
-    /// <see cref="DateTime.UtcNow"/> because every call site already has a <c>now</c> local shared
-    /// with the state write in the same transaction, and the audit row has to agree with it.
+    /// Adds one timeline row. Every audit insert goes through here. createdAt is required so it
+    /// matches the state change in the same transaction.
     /// </summary>
     private static void AddAudit(
         ServerDbContext db,
@@ -80,47 +67,13 @@ public sealed partial class DrydockStore
         });
     }
 
-    /// <summary>
-    /// The fewest documents a prune ever leaves a ship holding, counting the one just filed: the
-    /// current revision and one step back for the retrieve ladder to fall to. A floor rather than a
-    /// pin, because it promises only that a second document exists, not that it still loads.
-    /// </summary>
+    /// <summary>Fewest documents pruning leaves per ship: the current one and one to fall back to.</summary>
     private const int MinimumKeptBlobs = 2;
 
     /// <summary>
-    /// Deletes this ship's blobs that fall outside retention, never revisions. Three rules, all of
-    /// which have to agree before a document goes:
-    ///
-    /// <list type="bullet">
-    /// <item>Keep-N: the newest <paramref name="keepBlobs"/> documents stay, counting
-    /// <paramref name="keptRevision"/>, the one just filed or promoted, which is always the newest.</item>
-    /// <item>The floor: never fewer than <see cref="MinimumKeptBlobs"/>, so <paramref name="keepBlobs"/>
-    /// of 1 behaves exactly as 2, and a ship holding only its new document prunes nothing.</item>
-    /// <item>Pins: a <see cref="DrydockRevision.Pinned"/> revision's document is never deleted, however
-    /// far outside the window it falls. A pinned document inside the window still counts toward it.</item>
-    /// </list>
-    ///
-    /// <para>Zero or less prunes nothing, rather than keeping nothing: of the two readings, only this
-    /// one costs disk when it is misconfigured.</para>
-    ///
-    /// <para>The window is counted over the documents that exist rather than by revision arithmetic,
-    /// so a gap in a ship's documents (a hand repair, a prune under a smaller window) cannot
-    /// pull the edge past the only one left.
-    /// <paramref name="keptRevision"/> is still unsaved when this runs (every caller adds it to the
-    /// tracker first and saves after), which is why the count reads the table below it and reserves
-    /// one place for it.</para>
-    ///
-    /// <para>Set-based rather than load-then-remove: a <see cref="DrydockBlob"/> row carries the
-    /// compressed document, multiple megabytes each, and nothing here ever wants the bytes back. The
-    /// window's edge is one integer read off the primary key; the delete is one statement with the
-    /// pin exclusion inside it. Both run on the context's current transaction, so they commit or roll
-    /// back with the revision being pruned around.</para>
-    ///
-    /// <para>Takes the ship row first (<see cref="LockShipRow"/>), the same row a pin takes before it
-    /// moves the flag, so on Postgres a pin and a prune of the same ship serialize: a pin committed
-    /// first is seen by the delete, and a pin arriving second waits for this commit and then sees what
-    /// it left, refusing a document it deleted rather than reporting success on it. Reasoned from
-    /// read-committed row locking, not exercised by a test: the integration suite runs on SQLite.</para>
+    /// Deletes this ship's old documents, never revisions. Keeps the newest keepBlobs (at least
+    /// two) plus any pinned ones; 0 or less prunes nothing. Locks the ship row first so a pin and a
+    /// prune of the same ship can't race.
     /// </summary>
     private static async Task PruneBlobs(ServerDbContext db, Guid shipGuid, int keptRevision, int keepBlobs, CancellationToken token)
     {
@@ -151,13 +104,9 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Takes the ship row's write lock for the rest of the transaction without changing anything, by
-    /// assigning a column to itself. The ordering point between a prune and a pin of the same ship;
-    /// SQLite serializes writers anyway, so this matters on Postgres. Every caller reaches it before
-    /// writing any revision or blob row, so ship-then-revision is the one lock order and a pin and a
-    /// prune cannot deadlock each other.
+    /// Locks the ship row for the rest of the transaction without changing it. Returns 0 if the
+    /// ship doesn't exist.
     /// </summary>
-    /// <returns>The number of rows matched: zero means the ship does not exist (yet, for a first store).</returns>
     private static Task<int> LockShipRow(ServerDbContext db, Guid shipGuid, CancellationToken token)
     {
         return db.DrydockShip
@@ -166,16 +115,10 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// The seat-from-state move every path back into a berth applies: state to
-    /// <see cref="DrydockShipState.Stored"/>, the round cleared, the old berth remembered, the new
-    /// one taken. One conditional <c>ExecuteUpdate</c> on <paramref name="predicate"/>, which each
-    /// caller writes to include whatever else has to be true of the row (its current state, and
-    /// for a redemption the owner and the paid fee), so the WHERE stays exactly what that caller
-    /// needs. The unique index on the berth column is still the arbiter of a race for the same
-    /// slot; callers catch <see cref="IsBerthUniqueViolation"/> around this themselves, because
-    /// what they return on that fault differs by caller.
+    /// Puts a ship back in a berth: state Stored, round cleared, old berth remembered. One
+    /// conditional update; returns how many rows moved. Callers handle berth unique-index races
+    /// themselves.
     /// </summary>
-    /// <returns>The number of rows moved: zero means the predicate matched nothing.</returns>
     private static Task<int> SeatFromState(
         ServerDbContext db,
         Expression<Func<DrydockShip, bool>> predicate,
@@ -193,10 +136,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Whether a store keeps the berth the hull already holds: it holds one, the caller named no
-    /// other, and that berth still exists and is large enough. Shared by the tracked seat a filing
-    /// does and by the advisory check a store makes before it touches anything, so both answer
-    /// "would the current berth still work" the same way.
+    /// Whether a store keeps the ship's current berth: it has one, no other was named, and it still
+    /// fits.
     /// </summary>
     private static async Task<bool> KeepsHeldBerth(ServerDbContext db, int? heldBerthId, int? requestedBerth, string? hullClass, int? character, CancellationToken token)
     {
@@ -262,28 +203,11 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Files a new revision against a ship, creating the hull row if this is its first store.
-    ///
-    /// <para>Everything happens in one transaction: the ship row, the revision, the blob, the blob
-    /// pruning, and the audit entry. A torn write here is the failure this design exists to prevent,
-    /// where a prune deletes the old blob without the new one landing.</para>
-    ///
-    /// <para>Two stores of the same ship racing cannot dupe. The revision number is read from the
-    /// ship row and incremented, so a race produces the same number twice, and the composite primary
-    /// key on (ship_guid, revision) makes the second transaction fail loudly rather than overwrite.
-    /// Failing loudly is the point: the caller still holds a live grid and can refuse.</para>
-    ///
-    /// <para>Not the way to file a re-bake, and refuses one by throwing: this path reads the pointer
-    /// off a tracked row and refreshes the display cache from the request, where a re-bake has to
-    /// advance the pointer only if the ship is still stored and still on the revision it was derived
-    /// from. That is <see cref="FileRebakeRevision"/>.</para>
+    /// Files a new revision, creating the ship row on its first store. Ship row, revision,
+    /// document, pruning and audit all happen in one transaction. Two racing stores get the same
+    /// revision number and the second fails on the primary key. Re-bakes use FileRebakeRevision
+    /// instead.
     /// </summary>
-    /// <param name="keepBlobs">
-    /// How many revisions keep their document, never fewer than two once two exist, plus any that
-    /// are pinned. Zero or less prunes nothing. The revision just filed is never pruned, whatever
-    /// this says. See <see cref="PruneBlobs"/>.
-    /// </param>
-    /// <returns>The outcome, the revision number filed, and the berth the ship now sits in.</returns>
     public Task<DrydockFileResult> FileRevision(DrydockRevisionRequest request, byte[] blob, int keepBlobs, CancellationToken ct = default)
     {
         if (request.Kind == DrydockRevisionKind.SystemRebake)
@@ -317,12 +241,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Whether a failed write was the berth unique index and nothing else. The retry above must
-    /// swallow that one fault only: catching every update exception turns an unrelated failure into
-    /// a polite "no free berth" and hides it. Provider-typed on purpose; the constraint name is the
-    /// one EF generates for the index on the berth column. Takes the raw provider exception as well
-    /// as EF's wrapper: a conditional <c>ExecuteUpdate</c> throws the former, a tracked
-    /// <c>SaveChanges</c> the latter.
+    /// Whether a write failed only on the berth unique index, so retries don't hide unrelated
+    /// errors.
     /// </summary>
     internal static bool IsBerthUniqueViolation(Exception e)
     {
@@ -340,10 +260,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Makes a filed ship retrievable. The pipeline calls this after the grid is gone, never
-    /// before: filing and marking are two steps because the filing write yields, and an occupant
-    /// who boards during it has to refuse the store without leaving a retrievable row behind a
-    /// live ship, which is a duplicate.
+    /// Makes a filed ship retrievable. Called only after the grid is gone, so a refused store never
+    /// leaves a retrievable copy behind a live ship.
     /// </summary>
     public Task<bool> MarkStored(Guid shipGuid, CancellationToken ct = default)
     {
@@ -361,20 +279,10 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Takes a ship that is sitting in a berth into the impound lot: no hull, no document, one
-    /// transaction. The state move is conditional on <see cref="DrydockShipState.Stored"/>, which
-    /// is what keeps a retrieve that claimed the row an instant earlier from being overwritten, and
-    /// what refuses a row in escrow (withdraw the offer first) or a terminal one (its state is a
-    /// verdict, not a hull). The berth is vacated and remembered, the terms are written, and the
-    /// audit row carries the fee, all under the same commit, so no failure between them can leave a
-    /// row that reads impounded while still holding its berth.
-    ///
-    /// <para>The fee is taken against the current revision's
-    /// <see cref="DrydockRevision.AppraisedValue"/>, because a stored ship has nothing left to
-    /// appraise; a revision that never recorded one charges nothing, which is the safe direction to
-    /// be wrong in.</para>
+    /// Impounds a ship sitting in a berth: vacates the berth, writes the terms and the audit row in
+    /// one transaction. Only works on a Stored ship. The fee comes from the current revision's
+    /// appraisal. Returns the outcome and the fee.
     /// </summary>
-    /// <returns>The outcome, and on success the credits the row was left owing.</returns>
     public Task<(DrydockBerthResult Outcome, int Fee)> TryImpoundStored(
         Guid shipGuid,
         DrydockImpound impound,
@@ -436,15 +344,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// The impound's counterpart to <see cref="MarkStored"/>, called once the hull is gone. Two
-    /// steps for the same reason a store is two steps: the filing write yields, and a row that says
-    /// impounded while a live grid still carries the ship is the duplicate the split exists to
-    /// prevent.
-    ///
-    /// <para>Unconditional in the state it moves from, unlike <see cref="MarkStored"/>, because the
-    /// hull was in the world whatever the row said about it, and the world is what an impound
-    /// answers to. The round it left in is cleared, because the hull is now in the lot and nothing
-    /// is out.</para>
+    /// Marks an impounded ship's row once its grid is gone. Moves from any state, since the ship
+    /// was in the world.
     /// </summary>
     public Task<bool> MarkImpounded(Guid shipGuid, CancellationToken ct = default)
     {
@@ -461,11 +362,7 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>
-    /// The hulls the round-end sweep has to judge: checked out in the round that just ended and
-    /// never stored back. Rows from earlier rounds are the panel's Stranded chip, not the sweep's:
-    /// their hulls are long gone, and a verdict needs a hull to look at.
-    /// </summary>
+    /// <summary>Ships retrieved in the given round and never stored again, for the round-end sweep.</summary>
     public Task<List<DrydockShip>> GetShipsCheckedOutInRound(int roundId, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) => await db.DrydockShip
@@ -476,11 +373,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// The sweep's verdict on a hull that could not have brought itself home: the row goes to
-    /// <see cref="DrydockShipState.Destroyed"/>, a berth it still showed is vacated and remembered,
-    /// and the timeline says so with the reason. One conditional update from CheckedOut, so a store
-    /// that beat the sweep to the row is not overwritten. Revisions stay: the panel's Restore to is
-    /// the way back, and it is always a human decision.
+    /// Marks a ship that couldn't make it home as Destroyed and frees its berth. Only moves from
+    /// CheckedOut. Revisions are kept so an admin can restore it.
     /// </summary>
     public Task<bool> MarkDestroyed(Guid shipGuid, int? roundId, string reason, CancellationToken ct = default)
     {
@@ -525,16 +419,9 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Lifts an impound into one of the owner's berths, for nothing. An impounded ship holds no
-    /// berth, so the only way out of the lot is into one: the named berth when the caller names it,
-    /// otherwise the hull's last berth if it is still free and fits, otherwise the smallest free
-    /// berth that fits, which is the seating rule a store uses. With nowhere to seat it the ship
-    /// stays impounded and the outcome says why; granting a berth is the admin's answer to that.
-    ///
-    /// <para>The impound terms stay on the row on the way out. A reversal needs something to restore
-    /// to, and the timeline has to keep saying what the hull was taken for.</para>
+    /// Admin: releases an impound into a berth for free: the named one, else the last berth if free
+    /// and it fits, else the smallest that fits. The impound terms stay on the row.
     /// </summary>
-    /// <returns>The outcome, and on success the berth the ship now sits in.</returns>
     public Task<(DrydockBerthResult Outcome, int? BerthId)> TryReleaseImpound(
         Guid shipGuid,
         int? berthId,
@@ -596,16 +483,9 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// The owner pays the fee and takes an impounded ship back into a berth of theirs. The money
-    /// moved before this was called, so the fee it was charged against comes back in and the move
-    /// refuses as <see cref="DrydockBerthResult.Conflict"/> when the row's fee is any different: an
-    /// admin who re-impounded on new terms between the console's read and the press must not have
-    /// the old price honoured, and the console refunds on every refusal. The berth gets the three
-    /// checks a named berth gets, the impound has to be one the owner may act on, and the move is
-    /// one conditional update from <see cref="DrydockShipState.Impounded"/>. A locked impound refuses
-    /// whatever was paid.
-    ///
-    /// <para>The terms stay on the row on the way out, so a reversal has something to restore to.</para>
+    /// The owner pays and takes an impounded ship back into a berth. Refused with Conflict if the
+    /// fee changed since it was read; the console refunds on any refusal. Locked impounds are
+    /// refused.
     /// </summary>
     public Task<DrydockBerthResult> TryRedeemImpound(
         Guid shipGuid,
@@ -675,14 +555,9 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// The owner walks away from an impounded ship rather than pay for it. No money moves in
-    /// either direction, which is the whole difference from a sale, and the row goes to a terminal
-    /// state of its own so an admin reads "the owner chose this" rather than inferring it. A locked
-    /// impound refuses: an owner must not be able to end an adjudication from their side. The
-    /// typed-name check is the console's; this is the row, one conditional update from
-    /// <see cref="DrydockShipState.Impounded"/>. Revisions stay, so an admin restore can undo it.
+    /// The owner gives up an impounded ship for nothing. Locked impounds are refused. Revisions are
+    /// kept so an admin can undo it.
     /// </summary>
-    /// <returns>The outcome, and on success the name the ship was given up under.</returns>
     public Task<(DrydockBerthResult Outcome, string? ShipName)> TryAbandonShip(
         Guid shipGuid,
         Guid ownerUserId,
@@ -872,12 +747,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Puts a hull in a berth as part of a store. Keeps the berth it already holds if that still
-    /// fits (a crash between confirm and vacate leaves one behind, and this is where it heals),
-    /// otherwise takes the named berth, otherwise picks one: its own old slot if free, else the
-    /// smallest free berth that fits. Owner and vacancy are enforced by the database as well, so a
-    /// pick that turns out to be taken by the time this commits fails on the unique index rather
-    /// than filing two hulls into one slot.
+    /// Seats a ship during a store: keeps its current berth if it fits, else the named berth, else
+    /// picks one. The unique index stops two ships taking the same berth.
     /// </summary>
     private static async Task<DrydockBerthResult> SeatShip(
         ServerDbContext db,
@@ -902,10 +773,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// The berth a hull would be seated in, without seating it: the named berth after the three
-    /// checks a named berth gets (the owner's, large enough, empty), else the pick. Shared by the
-    /// tracked seat a filing does and by the verbs that seat a hull inside one conditional update,
-    /// so both answer the same question the same way.
+    /// The berth a ship would be seated in: the named one after checks (owned, big enough, empty,
+    /// usable by the character), else a pick.
     /// </summary>
     private static async Task<(DrydockBerthResult Outcome, int? BerthId)> ResolveBerth(
         ServerDbContext db,
@@ -937,10 +806,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// The owner's free berths that accept the hull, preferring the ship's own old slot and then
-    /// the smallest that fits so the big ones stay available. Free means no ship row points at
-    /// it, which the unique index on that column answers directly. <paramref name="excludedBerths"/>
-    /// is the filing retry's lost picks; null excludes nothing.
+    /// Picks a free berth for the ship: its last berth first, then the smallest that fits. Only the
+    /// character's own and shared berths count. excludedBerths are earlier picks lost to a race.
     /// </summary>
     private static async Task<(DrydockBerthResult Outcome, int? BerthId)> PickFreeBerth(
         ServerDbContext db,
@@ -979,11 +846,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Empties the ship's berth. Called as the LAST step of a successful retrieve, after the ship
-    /// is docked and the claim is confirmed, and deliberately not inside the state claim: the
-    /// claim is what blocks a second retrieve, and a failure after it releases the state without
-    /// ever having to re-seat a berth somebody else may have taken. The old slot is remembered so
-    /// the next store can put the ship back where it was.
+    /// Empties the ship's berth, as the last step of a successful retrieve. Remembers the berth for
+    /// the next store.
     /// </summary>
     public Task VacateBerth(Guid shipGuid, CancellationToken ct = default)
     {
@@ -999,9 +863,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Whether a store for this hull has somewhere to go, checked before the pipeline mutates
-    /// anything so a full garage refuses cheaply. The answer is advisory: the filing transaction
-    /// checks again and the unique index makes that one final.
+    /// Whether a store has a berth to go to, checked before the pipeline starts. The filing checks
+    /// again.
     /// </summary>
     public Task<DrydockBerthResult> CheckBerthForStore(Guid shipGuid, Guid ownerUserId, string hullClass, int? requestedBerth = null, int? characterIndex = null, CancellationToken ct = default)
     {
@@ -1029,32 +892,21 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Reads a ship's current revision and its blob, or null when the ship is unknown or its blob
-    /// has been pruned. A pruned current revision should be impossible, since pruning has a floor,
-    /// so a null here with a live ship row is worth an operator's attention rather than a retry.
+    /// The ship's current revision and document, or null if unknown or pruned. Null for a live ship
+    /// should never happen.
     /// </summary>
     public Task<DrydockLoad?> LoadCurrent(Guid shipGuid, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand<DrydockLoad?>((db, token) => LoadJoined(db, shipGuid, null, token), ct);
     }
 
-    /// <summary>
-    /// Reads one specific revision and its blob, which is what the retrieve fallback walks when the
-    /// current revision fails to decompress or fails its checksum. Null when that revision has no
-    /// blob left, which is the ordinary outcome once pruning has been past it.
-    /// </summary>
+    /// <summary>One revision and its document, for the retrieve fallback. Null once pruned.</summary>
     public Task<DrydockLoad?> LoadRevision(Guid shipGuid, int revision, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand<DrydockLoad?>((db, token) => LoadJoined(db, shipGuid, revision, token), ct);
     }
 
-    /// <summary>
-    /// The read behind both loads: the ship, the revision numbered <paramref name="revision"/> or
-    /// the ship's current one when that is null, and its blob. One query, two joins, rather than the
-    /// three round trips a header read followed by a revision read followed by a blob read would
-    /// cost. An INNER JOIN drops out exactly where each of those would return null: no ship, no
-    /// revision row at that number, or no blob left for it.
-    /// </summary>
+    /// <summary>Loads the ship, a revision (current if null) and its document in one query.</summary>
     private static Task<DrydockLoad?> LoadJoined(ServerDbContext db, Guid shipGuid, int? revision, CancellationToken token)
     {
         return db.DrydockShip.AsNoTracking()
@@ -1070,11 +922,7 @@ public sealed partial class DrydockStore
             .SingleOrDefaultAsync(token);
     }
 
-    /// <summary>
-    /// The hull row alone, for the ownership and state checks a console makes before it commits
-    /// to anything. Deliberately not <see cref="LoadCurrent"/>: that reads the document too, and a
-    /// refusal should not cost a blob.
-    /// </summary>
+    /// <summary>The ship row alone, for ownership and state checks without loading the document.</summary>
     public Task<DrydockShip?> GetShipHeader(Guid shipGuid, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) => await db.DrydockShip
@@ -1082,7 +930,7 @@ public sealed partial class DrydockStore
             .SingleOrDefaultAsync(s => s.ShipGuid == shipGuid, token), ct);
     }
 
-    /// <summary>The stored-ship list for a console, drawn from the display cache alone.</summary>
+    /// <summary>An owner's ships, without documents.</summary>
     public Task<List<DrydockShip>> GetShipsByOwner(Guid ownerUserId, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) => await db.DrydockShip
@@ -1093,24 +941,10 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Moves a ship's state and records why, as a single conditional update.
-    ///
-    /// <para>The condition is the point. Retrieve gates on this transition, so "is it stored" and
-    /// "mark it checked out" have to be one statement: read-then-write lets two concurrent retrieves
-    /// both read <see cref="DrydockShipState.Stored"/> and both proceed, which is a duplicated ship.
-    /// SQLite serializes writers and would never show it; Postgres at read committed would. The
-    /// database is the only thing that can close this window, since a process-local guard does not
-    /// survive a restart and does not span two server processes.</para>
-    ///
-    /// <para>The audit row is written only when the update actually moved something, so the timeline
-    /// can never claim a change that did not happen.</para>
+    /// Changes a ship's state with one conditional update and logs it. Doing it in one statement
+    /// stops two retrieves from both succeeding. expected is the state it must be in, or null for
+    /// admin actions. False if nothing moved.
     /// </summary>
-    /// <param name="expected">
-    /// The state the ship must currently be in for the move to happen. Null means the caller does
-    /// not care, which is right for administrative actions and wrong for anything racing.
-    /// </param>
-    /// <returns>False when the ship is unknown, is not in <paramref name="expected"/>, or is already
-    /// in the requested state.</returns>
     public Task<bool> TrySetState(
         Guid shipGuid,
         DrydockShipState? expected,
@@ -1169,10 +1003,7 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>
-    /// Writes a standalone timeline entry, for the actions that record something without moving the
-    /// ship's state: a transfer, a deletion, an adjudication.
-    /// </summary>
+    /// <summary>Writes a timeline row for an action that doesn't change the ship's state.</summary>
     public Task WriteAudit(DrydockAudit entry, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) =>
@@ -1183,10 +1014,7 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>
-    /// What one account has done, newest first. This is the read behind "what has this player been
-    /// sending", which the ship timeline cannot answer for a refusal on a ship that has no row yet.
-    /// </summary>
+    /// <summary>What one account has done, newest first.</summary>
     public Task<List<DrydockAudit>> GetAuditByActor(Guid actorUserId, int limit, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) => await db.DrydockAudit
@@ -1207,7 +1035,7 @@ public sealed partial class DrydockStore
             .ToListAsync(token), ct);
     }
 
-    /// <summary>Every berth an owner has, each with the hull sitting in it, for the terminal and the admin panel.</summary>
+    /// <summary>Every berth an owner has, with the ship in each.</summary>
     public Task<List<DrydockBerthSlot>> GetBerths(Guid ownerUserId, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) =>
@@ -1229,9 +1057,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Creates a berth. A grant records a price of zero whatever is passed, so a grant can never be
-    /// sold for credits. The money itself moves at the terminal before this is called, and the
-    /// caller refunds if this throws.
+    /// Creates a berth. Grants always record a price of 0. The caller takes the money first and
+    /// refunds if this throws.
     /// </summary>
     public async Task<int> AddBerth(
         Guid ownerUserId,
@@ -1300,10 +1127,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Sells or deletes an empty berth; a null <paramref name="requiredOwner"/> is the admin path.
-    /// Returns the removed row so the caller can compute a refund from what was actually paid. A
-    /// store that lands between the vacancy check and the delete trips the foreign key instead,
-    /// and reads as occupied, which it is.
+    /// Sells or deletes an empty berth; null requiredOwner is the admin path. Returns the removed
+    /// row so the caller can refund what was paid.
     /// </summary>
     public Task<(DrydockBerthResult Outcome, DrydockBerth? Berth)> TryRemoveBerth(
         int berthId,
@@ -1351,9 +1176,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Raises a berth's class in place, for a hull that grew while it was out. The delta was really
-    /// paid, so it is refundable even on a granted berth; only the free base of a grant stays worth
-    /// nothing, which is what flipping the kind records.
+    /// Upgrades a berth in place. The upgrade cost counts toward the refund even on a granted
+    /// berth.
     /// </summary>
     public Task<DrydockBerthResult> TryUpgradeBerth(
         int berthId,
@@ -1403,19 +1227,9 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Admin: moves a stored ship to another of its owner's berths, or with a null target vacates
-    /// the berth a ship that is out is still shown in. A cross-owner move is a transfer, and the
-    /// composite foreign key refuses it before anything here has to.
-    ///
-    /// <para>Vacating is for a hull that is out: a crash between a retrieve's confirm and its vacate
-    /// leaves a flying ship in its slot, and this is the repair. A stored ship lives in its berth
-    /// and is moved, never vacated: a stored ship with nowhere to be is one the console cannot draw
-    /// and the free-berth anti-join counts as room. A ship in escrow keeps its berth for the same
-    /// reason: every resolution but an accept sets it Stored without touching the berth, so a
-    /// vacate under a standing offer manufactures exactly that row.</para>
-    ///
-    /// <para>Both moves are one conditional update on the state the row was read in, so a retrieve
-    /// claiming the ship in the same instant is not overwritten by a move that read it as stored.</para>
+    /// Admin: moves a stored ship to another of the owner's berths, or with a null target clears
+    /// the berth of a ship that's out. Stored and escrowed ships can't be cleared, only moved. One
+    /// conditional update, so it can't overwrite a retrieve.
     /// </summary>
     public Task<DrydockBerthResult> TryMoveShip(
         Guid shipGuid,
@@ -1503,14 +1317,8 @@ public sealed partial class DrydockStore
     // ---------------------------------------------------------------- Transfers
 
     /// <summary>
-    /// Opens an offer: the ship goes into escrow, keeping its berth, and one pending transfer row
-    /// says to whom and until when. The recipient must have a free berth the hull fits right now,
-    /// so an offer that could never be accepted is refused at the start rather than after thirty
-    /// minutes. The filtered unique index makes a second pending offer on the same ship fail at
-    /// the database, which reads back as a conflict.
-    ///
-    /// <para>The move into escrow is one conditional update on <see cref="DrydockShipState.Stored"/>,
-    /// so an offer cannot land on a row a retrieve or a sale claimed in the same instant.</para>
+    /// Opens a transfer offer: the ship goes into escrow and keeps its berth. The recipient must
+    /// have a free berth that fits now. Only one pending offer per ship.
     /// </summary>
     public Task<(DrydockBerthResult Outcome, DrydockTransfer? Transfer)> TryOfferTransfer(
         Guid shipGuid,
@@ -1585,16 +1393,10 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Ends a pending offer without moving the ship: declined by the recipient, cancelled by the
-    /// owner, or expired by the sweep. The ship leaves escrow and is stored again. The actor has to
-    /// be the right party for the resolution, or null for the sweep.
-    ///
-    /// <para>Both writes are conditional. The offer is resolved only while it is still pending, so a
-    /// decline and an accept landing in the same instant cannot both succeed, and the ship goes back
-    /// to stored only while it is still in escrow, so an accept that already moved it to its new
-    /// owner is never undone by a late expiry.</para>
+    /// Ends an offer without moving the ship (declined, cancelled or expired); the ship is stored
+    /// again. The actor must be the right party, or null for the sweep. Returns null if the offer
+    /// wasn't pending.
     /// </summary>
-    /// <returns>The offer as resolved, or null when it was not pending or the actor was the wrong party.</returns>
     public Task<DrydockTransfer?> TryResolveTransfer(
         long transferId,
         DrydockTransferResolution resolution,
@@ -1671,14 +1473,14 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>The standing offer on one ship, or null when it has none.</summary>
+    /// <summary>The pending offer on a ship, or null.</summary>
     public Task<DrydockTransfer?> GetPendingOfferForShip(Guid shipGuid, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) => await db.DrydockTransfer.AsNoTracking()
             .SingleOrDefaultAsync(t => t.ShipGuid == shipGuid && t.Resolution == DrydockTransferResolution.Pending, token), ct);
     }
 
-    /// <summary>The standing offers on a set of ships, keyed by ship: the clock on the admin panel's rows.</summary>
+    /// <summary>Pending offers for a set of ships, keyed by ship.</summary>
     public Task<Dictionary<Guid, DrydockTransfer>> GetPendingOffersForShips(IEnumerable<Guid> shipGuids, CancellationToken ct = default)
     {
         var ids = shipGuids.Distinct().ToList();
@@ -1690,10 +1492,7 @@ public sealed partial class DrydockStore
             .ToDictionaryAsync(t => t.ShipGuid, token), ct);
     }
 
-    /// <summary>
-    /// The most recent sale of a ship, read back from its timeline row, which is where the price
-    /// was written. Null when the ship has never been sold.
-    /// </summary>
+    /// <summary>A ship's most recent sale from its timeline, or null if never sold.</summary>
     public Task<(int Price, DateTime At)?> GetLastSale(Guid shipGuid, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand<(int, DateTime)?>(async (db, token) =>
@@ -1710,12 +1509,7 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>
-    /// The last sale of each ship in a set that has one, keyed by ship: the figure on the admin
-    /// panel's Sold rows and the sale card under the selected hull, which the panel folds into the
-    /// same set so the two are one read. Read the way <see cref="GetLastSale"/> reads, from the
-    /// newest ShipSold timeline row.
-    /// </summary>
+    /// <summary>The last sale of each ship in a set, keyed by ship.</summary>
     public Task<Dictionary<Guid, (int Price, DateTime At)>> GetLastSales(IEnumerable<Guid> shipGuids, CancellationToken ct = default)
     {
         var ids = shipGuids.Distinct().ToList();
@@ -1746,18 +1540,10 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// The recipient takes the ship: owner and berth move in one transaction, the offer resolves,
-    /// and the ship is stored again under its new owner. The berth is picked now, not when the
-    /// offer was made, because the recipient's garage may have changed in the meantime; a
-    /// recipient with nowhere left to put it is told so and the offer stands.
-    ///
-    /// <para>The offer is resolved first and conditionally, so a decline, a withdrawal or the expiry
-    /// sweep landing in the same instant either wins outright or loses outright; then the ship moves
-    /// conditionally on still being in escrow under the giver. A refusal after the first write rolls
-    /// both back. The timeline row names the giver as actor and the recipient as subject, which is
-    /// the direction the transfer went, whoever pressed the button.</para>
+    /// Accepts an offer: owner, character and berth change in one transaction. The berth is picked
+    /// now; if none fits, the offer stays open. Races with decline, cancel or expiry resolve
+    /// cleanly.
     /// </summary>
-    /// <returns>The outcome, and on success the berth the ship landed in and its name.</returns>
     public Task<(DrydockBerthResult Outcome, int? BerthId, string? ShipName)> TryAcceptTransfer(
         long transferId,
         Guid toUserId,
@@ -1837,8 +1623,7 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Expires every pending offer past its deadline and returns the ships released. Run on boot,
-    /// so a restart mid-offer cannot strand a ship in escrow, and on a slow tick after that.
+    /// Expires overdue offers and returns the released ships. Runs at boot and periodically.
     /// </summary>
     public async Task<List<Guid>> ExpireTransfers(DateTime now, int? roundId, CancellationToken ct = default)
     {
@@ -1858,11 +1643,7 @@ public sealed partial class DrydockStore
         return released;
     }
 
-    /// <summary>
-    /// One standing offer with the ship it names, or null when there is no pending offer by that
-    /// id. The console reads this before answering an offer so a message from the wrong party
-    /// can be refused by name and written to the timeline, rather than swallowed by the resolve.
-    /// </summary>
+    /// <summary>A pending offer and its ship, or null.</summary>
     public Task<(DrydockTransfer Transfer, DrydockShip Ship)?> GetPendingTransfer(long transferId, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand<(DrydockTransfer, DrydockShip)?>(async (db, token) =>
@@ -1877,7 +1658,7 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>Pending offers addressed to an account, each with the ship it is for: the recipient's alert.</summary>
+    /// <summary>Pending offers to an account, with their ships.</summary>
     public Task<List<(DrydockTransfer Transfer, DrydockShip Ship)>> GetPendingOffersFor(Guid toUserId, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) =>
@@ -1901,11 +1682,7 @@ public sealed partial class DrydockStore
 
     // ---------------------------------------------------------------- Sell, rename, move
 
-    /// <summary>
-    /// The appraisal on each of an account's ships' current revision, for the sale quote on the
-    /// tab. Null for a revision filed before the column existed; such a ship cannot be sold until
-    /// it has been out and stored again.
-    /// </summary>
+    /// <summary>Current appraisal of each of the owner's ships. Null for old revisions without one.</summary>
     public Task<Dictionary<Guid, int?>> GetCurrentAppraisals(Guid ownerUserId, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) => await db.DrydockShip.AsNoTracking()
@@ -1929,12 +1706,9 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// The owner scraps a stored ship. The row goes to <see cref="DrydockShipState.Sold"/> and
-    /// leaves its berth; revisions and blobs stay under normal retention so an admin can undo a
-    /// sale made in anger. The price was computed by the caller from the appraisal it read; both
-    /// are written to the timeline so the reversal knows what to take back.
+    /// Sells a stored ship: marks it Sold and frees its berth. History is kept so an admin can undo
+    /// it. The price and appraisal go on the timeline.
     /// </summary>
-    /// <returns>The outcome, and on success the name the ship was sold under.</returns>
     public Task<(DrydockBerthResult Outcome, string? ShipName)> TrySellShip(
         Guid shipGuid,
         Guid ownerUserId,
@@ -1947,11 +1721,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// The shipyard scrapped a hull that was out on a retrieve. The credits moved at the console
-    /// the way any live sale's do; this is the row catching up, so the drydock does not go on
-    /// listing as checked out a ship that no longer exists, offering to restore it, and finding no
-    /// sale on file when the restore is from a sale. The seller is whoever held the deed card,
-    /// which need not be the owner: the timeline names both.
+    /// Updates the row after a live shipyard sale of a ship that was out. The timeline names the
+    /// seller and the owner.
     /// </summary>
     public Task<(DrydockBerthResult Outcome, string? ShipName)> TrySellLiveShip(
         Guid shipGuid,
@@ -1965,11 +1736,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// One conditional update from the state the sale is legal in to <see cref="DrydockShipState.Sold"/>,
-    /// vacating the berth and clearing the round, so a retrieve claiming the row in the same instant
-    /// is not overwritten by a sale that read it as stored. The reason keeps the price in the form
-    /// <see cref="SoldForPattern"/> reads back, and says so when the hull was sold out of CheckedOut,
-    /// which is a live sale at the shipyard.
+    /// Marks a ship Sold with one conditional update, freeing its berth. The reason keeps the price
+    /// for SoldForPattern.
     /// </summary>
     private Task<(DrydockBerthResult Outcome, string? ShipName)> MarkSold(
         Guid shipGuid,
@@ -2028,8 +1796,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// The owner renames a stored ship. Only updates the row, as the name updates
-    /// the next time the ship is retrieved. Old names are stored on the history timeline.
+    /// Renames a stored ship. The new name applies on the next retrieve; old names stay on the
+    /// timeline.
     /// </summary>
     public Task<DrydockBerthResult> TryRenameShip(
         Guid shipGuid,
@@ -2081,7 +1849,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Attempts to transfer a ship to another character, that the player also owns.
+    /// Moves a ship to another of the owner's characters. Its berth goes with it, within that
+    /// character's limits.
     /// </summary>
     public Task<DrydockBerthResult> TryChangeLocalShipOwner(
         Guid shipGuid,
@@ -2167,7 +1936,7 @@ public sealed partial class DrydockStore
         return DrydockBerthResult.Success;
     }
 
-    /// <summary>Pending offers an account has made, keyed by ship: what the owner's berth rows say about escrow.</summary>
+    /// <summary>Pending offers an account has made, keyed by ship.</summary>
     public Task<Dictionary<Guid, DrydockTransfer>> GetPendingOffersFrom(Guid fromUserId, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) => await db.DrydockTransfer.AsNoTracking()
@@ -2199,11 +1968,7 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>
-    /// A filtered page of hulls for the admin panel, newest activity first. The owner is joined only
-    /// inside the filters; <see cref="DrydockShip.Owner"/> is not loaded on the rows, whose names the
-    /// panel resolves itself.
-    /// </summary>
+    /// <summary>A filtered page of ships for the admin panel, most recent activity first.</summary>
     public Task<(List<DrydockShip> Rows, int Total)> QueryShips(DrydockShipFilter filter, int page, int pageSize, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) =>
@@ -2268,9 +2033,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// A page of the drydock registry, newest activity first. The search matches the recorded
-    /// captain and the ship's current name, callsign included, and never the account, which is not
-    /// something a dock clerk knows.
+    /// A page of the drydock registry, most recent first. Searches captain and ship name, never the
+    /// account.
     /// </summary>
     public Task<(List<DrydockShip> Rows, int Total)> QueryRegistry(string? search, DrydockShipState[]? states, int page, int pageSize, CancellationToken ct = default)
     {
@@ -2299,10 +2063,7 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>
-    /// Records the character who is the hull's captain for the registry. Display only, so it moves
-    /// nothing else on the row, not even its activity stamp.
-    /// </summary>
+    /// <summary>Records the ship's captain for the registry. Changes nothing else.</summary>
     public Task SetCaptainName(Guid shipGuid, string captainName, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) =>
@@ -2314,11 +2075,7 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>
-    /// One hull with its whole history and timeline, for the admin panel's detail view. The history
-    /// is the scalar columns the panel draws, never the manifest, which is the one large column on a
-    /// revision and is re-read on every refresh otherwise.
-    /// </summary>
+    /// <summary>A ship with its history and timeline for the admin detail view, without manifests.</summary>
     public Task<DrydockShipDetail?> GetShipDetail(Guid shipGuid, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand<DrydockShipDetail?>(async (db, token) =>
@@ -2357,7 +2114,7 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>Display names for a set of players, from the player table. Online sessions are the caller's to prefer.</summary>
+    /// <summary>Display names for a set of players.</summary>
     public Task<Dictionary<Guid, string>> GetPlayerNames(IEnumerable<Guid> userIds, CancellationToken ct = default)
     {
         var ids = userIds.Distinct().ToList();
@@ -2371,9 +2128,7 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// A page of the timeline across every ship and berth. The search matches a ship name the row
-    /// was written with or the ship has now, the reason, and the actor, subject or owner by account
-    /// or character name; a parsed id matches the ship or any of those accounts.
+    /// A page of the timeline across every ship and berth. Searches names, reasons and ids.
     /// </summary>
     public Task<(List<DrydockAudit> Rows, int Total)> QueryTimeline(DrydockTimelineFilter filter, int page, int pageSize, CancellationToken ct = default)
     {
@@ -2426,10 +2181,7 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>
-    /// The current owner and character of each ship that still has a record. The character is the
-    /// ship's now, not when a timeline row was written; the timeline does not record that.
-    /// </summary>
+    /// <summary>Current owner and character of each ship that still exists.</summary>
     public Task<Dictionary<Guid, DrydockShipHolder>> GetShipHolders(IEnumerable<Guid> shipGuids, CancellationToken ct = default)
     {
         var ids = shipGuids.Distinct().ToList();
@@ -2582,7 +2334,7 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>Adds an admin note to a ship as a timeline row, so notes keep their author and are never overwritten.</summary>
+    /// <summary>Adds an admin note to a ship's timeline.</summary>
     public Task<bool> AddNote(Guid shipGuid, Guid actorUserId, int? roundId, string text, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) =>
@@ -2611,10 +2363,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Admin: promotes an older revision to current by filing it again as a new one, kind
-    /// AdminRestore, derived from the original. History stays append-only; the promoted document
-    /// is copied, never moved, along with the source's appraisal, and the usual pruning
-    /// (<see cref="PruneBlobs"/>) runs around the new revision.
+    /// Admin: makes an older revision current by copying it as a new revision. History is never
+    /// rewritten.
     /// </summary>
     public Task<(DrydockBerthResult Outcome, int Revision)> TryPromoteRevision(
         Guid shipGuid,
@@ -2701,19 +2451,9 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Excludes a revision's document from pruning, whatever keep-N and the floor say, until
-    /// <see cref="TryUnpinRevision"/> clears it. Meant for a checksum-valid document a retrieve had to
-    /// step past, so that ordinary stores after a fallback cannot prune the newest state the player
-    /// ever filed; also an admin's to set by hand. Refuses a revision whose document is already gone,
-    /// since there is nothing left to protect.
-    ///
-    /// <para>One conditional update on the flag as it was read (and, for a pin, on the document still
-    /// existing) plus a <see cref="DrydockAuditAction.RevisionPinned"/> row, in one transaction. The
-    /// ship row is locked first, so the pin serializes with any prune of the same ship; see
-    /// <see cref="PruneBlobs"/>.</para>
+    /// Pins a revision so its document is never pruned. Refused if the document is already gone.
+    /// Locks the ship row so it can't race a prune.
     /// </summary>
-    /// <param name="actorUserId">Who pinned it; null for the system.</param>
-    /// <param name="reason">Why, for the timeline. Appended to "pinned revision N" when given.</param>
     public Task<DrydockPinResult> TryPinRevision(
         Guid shipGuid,
         int revision,
@@ -2726,13 +2466,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Clears a pin, handing the document back to ordinary retention: the next store, promote or
-    /// re-bake prunes it if keep-N and the floor no longer cover it. Works on a revision whose document
-    /// is already gone, so a stale flag can always be cleared. One conditional update plus a
-    /// <see cref="DrydockAuditAction.RevisionUnpinned"/> row, in one transaction.
+    /// Removes a pin; the document can be pruned again. Works even if the document is already gone.
     /// </summary>
-    /// <param name="actorUserId">Who unpinned it; null for the system.</param>
-    /// <param name="reason">Why, for the timeline. Appended to "unpinned revision N" when given.</param>
     public Task<DrydockPinResult> TryUnpinRevision(
         Guid shipGuid,
         int revision,
@@ -2803,11 +2538,7 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// The revisions of a ship that still hold a document, newest first, whether retention or a pin
-    /// kept them. Revision numbers only, read off the blob table's primary key without touching the
-    /// document bytes. This is the honest lower bound for a retrieve's fallback walk: counting down
-    /// <c>keepBlobs</c> from the current revision misses pinned documents below the window, and walks
-    /// revisions whose documents are already gone. Empty for an unknown ship.
+    /// Revisions that still have a document, newest first. The retrieve fallback walks these.
     /// </summary>
     public Task<List<int>> ListRetrievableRevisions(Guid shipGuid, CancellationToken ct = default)
     {
@@ -2819,26 +2550,9 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Files a system re-bake: a new <see cref="DrydockRevisionKind.SystemRebake"/> revision derived
-    /// from <see cref="DrydockRebakeRequest.SourceRevision"/>, carrying the re-baked document, with a
-    /// null actor and a null round, and the source's appraisal copied forward since a stored hull has
-    /// nothing left to appraise. It becomes current only if the ship is still
-    /// <see cref="DrydockShipState.Stored"/> and still on the source revision.
-    ///
-    /// <para>That condition is one <c>ExecuteUpdate</c> that also advances the pointer, so a player
-    /// store, a promote or a retrieve's claim landing between the worker's read and this write cannot
-    /// be overwritten by a document derived from what the ship used to be. When it matches nothing the
-    /// transaction is rolled back before the revision or its blob is added, and the outcome says
-    /// which condition failed. The revision row, the blob, the prune around it and a
-    /// <see cref="DrydockAuditAction.Rebake"/> row naming the source share the transaction.</para>
-    ///
-    /// <para>Not <see cref="FileRevision"/> with a different kind. That path reads the pointer off a
-    /// tracked row and relies on the primary key to fail a race, which would let a re-bake land on a
-    /// ship that moved underneath it as long as the numbers did not collide; it refreshes the display
-    /// cache from the request, which a re-bake has no business setting; and it seats berths and carries
-    /// impound terms that mean nothing here. The shared parts are the audit writer and the prune.</para>
+    /// Files a re-bake as a new revision. It only becomes current if the ship is still stored on
+    /// the source revision; otherwise nothing is written and the result says why.
     /// </summary>
-    /// <param name="keepBlobs">As for <see cref="FileRevision"/>; see <see cref="PruneBlobs"/>.</param>
     public Task<DrydockRebakeFileResult> FileRebakeRevision(DrydockRebakeRequest request, byte[] blob, int keepBlobs, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) =>
@@ -2937,18 +2651,9 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// One page of the ships a re-bake sweep may look at: every <see cref="DrydockShipState.Stored"/>
-    /// hull with its current revision's number and drydock format, and no document bytes. Keyset paged
-    /// on the ship id rather than offset paged, so a ship that leaves storage or gets re-baked while the
-    /// sweep is between pages neither shifts a later ship out of the walk nor brings an earlier one
-    /// back into it.
-    ///
-    /// <para>Checked out, impounded, in escrow and terminal hulls are not listed, and the filing refuses
-    /// them anyway. The order is the provider's own ordering of the id column, which is all a cursor
-    /// needs: it only has to agree with itself.</para>
+    /// One page of stored ships for the re-bake sweep, paged by ship id. after is the last id of
+    /// the previous page.
     /// </summary>
-    /// <param name="after">The last ship id of the previous page, or null for the first.</param>
-    /// <param name="pageSize">How many rows at most.</param>
     public Task<List<DrydockRebakeCandidate>> GetRebakeCandidates(Guid? after, int pageSize, CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) =>
@@ -2971,9 +2676,8 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Admin: deletes a hull and, by cascade, its revisions and blobs. The timeline row is written
-    /// first and has no foreign key, so the evidence of the deletion outlives the thing deleted.
-    /// The berth the hull sat in is left empty rather than removed.
+    /// Admin: deletes a ship with its revisions and documents. The timeline row is written first
+    /// and survives. The berth is left empty.
     /// </summary>
     public Task<DrydockBerthResult> TryDeleteShip(Guid shipGuid, Guid? actorUserId, int? roundId, string? reason, CancellationToken ct = default)
     {
@@ -3004,23 +2708,10 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Admin: returns a ship that is out, impounded or terminal to the drydock, into a named berth.
-    /// Whether the ship is really lost is the admin's call. The one thing this cannot know is
-    /// whether a live grid still carries the id, and the system checks that before calling.
-    ///
-    /// <para>Out of the impound lot this is a release into a chosen berth, and the timeline says
-    /// so: the row is <see cref="DrydockAuditAction.ImpoundReleased"/>, the same as the release that
-    /// picks the berth itself, and never "restored", which is the word for a hull judged lost. Out
-    /// of an abandon it is the admin's undo of the owner's decision, and the row is
-    /// <see cref="DrydockAuditAction.AbandonReversed"/> for the same reason.</para>
-    ///
-    /// <para>A sold hull comes back only through the sale reversal, which decides about the money
-    /// before anything else; a plain restore would hand it back with the price left with the
-    /// owner. A hull in escrow is spoken for: seating it under a standing offer leaves the offer
-    /// resolving against a row that already moved. The move is one conditional update on the state
-    /// the row was read in.</para>
+    /// Admin: returns a ship that's out, impounded or terminal to a named berth. Sold ships only
+    /// come back through the sale reversal (fromSale). The caller checks no live grid has the ship
+    /// first.
     /// </summary>
-    /// <param name="fromSale">Set by the sale reversal, which is the one caller allowed to restore a sold hull.</param>
     public Task<DrydockBerthResult> TryRestoreShip(
         Guid shipGuid,
         int berthId,
@@ -3093,16 +2784,12 @@ public sealed partial class DrydockStore
     }
 }
 
-/// <summary>
-/// Everything a single <see cref="DrydockStore.FileRevision"/> needs. A record rather than a long
-/// parameter list because every field here is a column, and a positional argument that silently
-/// swaps two hashes is not a mistake worth being able to make.
-/// </summary>
+/// <summary>Everything FileRevision needs.</summary>
 public sealed class DrydockRevisionRequest
 {
     public required Guid ShipGuid { get; init; }
 
-    /// <summary>Only used when creating the hull row. An existing ship keeps its owner.</summary>
+    /// <summary>Only used when creating the ship row.</summary>
     public required Guid OwnerUserId { get; init; }
 
     public int? CharacterIndex { get; init; }
@@ -3114,29 +2801,20 @@ public sealed class DrydockRevisionRequest
     public string? SizeClass { get; init; }
 
     /// <summary>
-    /// Name the berth rather than letting the store pick one. The console's store passes the berth
-    /// the player chose, or null to have one picked, and the shipyard import passes the berth it just
-    /// granted for the hull; an impound passes null and vacates instead. It still has to be the
-    /// owner's, free, and large enough, and the store checks all three.
+    /// The berth to file into, or null to pick one. It must be the owner's, free and big enough.
     /// </summary>
     public int? BerthId { get; init; }
 
     /// <summary>
-    /// Mark the ship stored in the same transaction that files the revision. The pipeline leaves
-    /// this false and calls <see cref="DrydockStore.MarkStored"/> once the grid is despawned, so
-    /// a store that is refused after the write never leaves a retrievable row behind a live ship.
-    /// Callers with no live grid, such as tests filing documents directly, set it.
+    /// Mark the ship stored in the same transaction. The pipeline leaves this false; tests with no
+    /// live grid set it.
     /// </summary>
     public bool MarkStored { get; init; }
 
-    /// <summary>
-    /// A player store or an import. <see cref="DrydockRevisionKind.SystemRebake"/> is refused: a
-    /// re-bake goes through <see cref="DrydockRebakeRequest"/>, which is why this request carries no
-    /// provenance fields.
-    /// </summary>
+    /// <summary>A player store or an import. Re-bakes use DrydockRebakeRequest.</summary>
     public required DrydockRevisionKind Kind { get; init; }
 
-    /// <summary>Null for the system, which is how the round-end sweep's impound files.</summary>
+    /// <summary>Null for the system.</summary>
     public Guid? ActorUserId { get; init; }
 
     /// <summary>Null when no round is running.</summary>
@@ -3157,47 +2835,35 @@ public sealed class DrydockRevisionRequest
     /// <summary>The shipyard's appraisal of the live hull, so a sale of the stored ship has a price. Null when nothing appraised it.</summary>
     public int? AppraisedValue { get; init; }
 
-    /// <summary>The taxed value this ship got when it was last stored. Used for retrieval tax.</summary>
+    /// <summary>The retrieve tax value when stored.</summary>
     public int? TaxValue { get; init; }
 
-    /// <summary>The base value of the hull blueprint, used for ship backups.</summary>
+    /// <summary>Value of the bare hull, used for backups.</summary>
     public int? BlueprintValue { get; init; }
 
     public required string Manifest { get; init; }
 
-    /// <summary>
-    /// Set to file the hull into the impound lot rather than into a berth. The berth is left empty
-    /// and <see cref="DrydockShip.LastBerthId"/> keeps whichever one the hull came from, because
-    /// redemption needs a free berth and a hull still sitting in its own would satisfy that for
-    /// nothing. Null files the ordinary way.
-    /// </summary>
+    /// <summary>Files the ship into the impound lot instead of a berth. Null for a normal store.</summary>
     public DrydockImpound? Impound { get; init; }
 
-    /// <summary>
-    /// Impound only: how many occupants the pipeline moved off the hull before filing it. Not a
-    /// column; it goes into the audit row's reason, so the timeline says the hull was taken with
-    /// people on it.
-    /// </summary>
+    /// <summary>Impound only: how many occupants were moved off, for the audit reason.</summary>
     public int Evicted { get; init; }
 }
 
 /// <summary>
-/// Everything <see cref="DrydockStore.FileRebakeRevision"/> needs from the re-bake worker: the
-/// revision the new document was derived from and the new document's own columns. What a re-bake
-/// does not know (who, which round, what the hull appraised at, which berth) is not asked for: the
-/// actor and round are null by definition and the appraisal is copied from the source revision.
+/// Everything FileRebakeRevision needs. The actor and round are always null and the appraisal is
+/// copied from the source.
 /// </summary>
 public sealed class DrydockRebakeRequest
 {
     public required Guid ShipGuid { get; init; }
 
     /// <summary>
-    /// The revision the document was re-baked from. The filing advances the pointer only while the
-    /// ship's current revision is still this one.
+    /// The revision this was re-baked from. The pointer only moves if this is still current.
     /// </summary>
     public required int SourceRevision { get; init; }
 
-    /// <summary>Which generation of the re-bake ladder produced the document.</summary>
+    /// <summary>Re-bake generation that produced the document.</summary>
     public required int RebakeVersion { get; init; }
 
     public required int EngineFormatVer { get; init; }
@@ -3208,7 +2874,7 @@ public sealed class DrydockRebakeRequest
 
     public required byte[] CapturedKeyHash { get; init; }
 
-    /// <summary>Over the uncompressed re-baked document, the same as a store's.</summary>
+    /// <summary>Checksum of the uncompressed document.</summary>
     public required byte[] Checksum { get; init; }
 
     public required int SizeBytes { get; init; }
@@ -3216,23 +2882,13 @@ public sealed class DrydockRebakeRequest
     public required string Manifest { get; init; }
 }
 
-/// <summary>
-/// A stored ship as the re-bake sweep first sees it, from <see cref="DrydockStore.GetRebakeCandidates"/>:
-/// enough to log and to find the document, and nothing that costs a blob read.
-/// </summary>
+/// <summary>A stored ship as the re-bake sweep sees it, without its document.</summary>
 public sealed record DrydockRebakeCandidate(Guid ShipGuid, string ShipName, int CurrentRevision, int DrydockFormatVer);
 
-/// <summary>What a retrieve reads: the hull row, the revision it is about to rebuild, and the document.</summary>
+/// <summary>What a retrieve loads: the ship, the revision and its document.</summary>
 public sealed record DrydockLoad(DrydockShip Ship, DrydockRevision Revision, byte[] Blob);
 
-/// <summary>
-/// The <c>State</c> / <c>StateChangedAt</c> / <c>UpdatedAt</c> triple almost every state move in
-/// <see cref="DrydockStore"/> sets together, factored so each call site chains it with whatever
-/// else that move touches. EF composes <see cref="UpdateSettersBuilder{TSource}"/> into one SQL
-/// SET clause; every assignment reads the row's pre-update values regardless of chain order, so
-/// where this sits among a caller's other <c>SetProperty</c> calls changes nothing about what
-/// lands.
-/// </summary>
+/// <summary>Sets State, StateChangedAt and UpdatedAt together for state changes.</summary>
 internal static class DrydockShipUpdateExtensions
 {
     public static UpdateSettersBuilder<DrydockShip> SetState(
@@ -3246,10 +2902,7 @@ internal static class DrydockShipUpdateExtensions
             .SetProperty(s => s.UpdatedAt, now);
     }
 
-    /// <summary>
-    /// Empties the berth and remembers it, keeping the previous memory when the row held no berth,
-    /// so a move out of a state that had already vacated never overwrites where the hull last sat.
-    /// </summary>
+    /// <summary>Clears the berth and remembers it, keeping the old memory if there was no berth.</summary>
     public static UpdateSettersBuilder<DrydockShip> VacateBerth(this UpdateSettersBuilder<DrydockShip> set)
     {
         return set
@@ -3257,7 +2910,7 @@ internal static class DrydockShipUpdateExtensions
             .SetProperty(s => s.BerthId, (int?)null);
     }
 
-    /// <summary>Clears the round a checkout recorded, for a move that leaves the hull anywhere but out.</summary>
+    /// <summary>Clears the checkout round.</summary>
     public static UpdateSettersBuilder<DrydockShip> ClearRound(this UpdateSettersBuilder<DrydockShip> set)
     {
         return set.SetProperty(s => s.CheckedOutRoundId, (int?)null);
@@ -3268,10 +2921,10 @@ public sealed record DrydockCharacterRow(int? Slot, string? Name, int ShipCount,
 
 public sealed record DrydockShipHolder(Guid OwnerUserId, int? CharacterIndex, string? CharacterName);
 
-/// <summary>The admin timeline's filter. Null means "any".</summary>
+/// <summary>The admin timeline filter. Null means any.</summary>
 public sealed record DrydockTimelineFilter(string? Search, IReadOnlyCollection<DrydockAuditAction>? Actions, int? RoundId, bool Ascending);
 
-/// <summary>The admin panel's list filter. Every field null or false means "any".</summary>
+/// <summary>The admin ship list filter. Null or false means any.</summary>
 public sealed record DrydockShipFilter(
     Guid? OwnerUserId,
     string? OwnerNameContains,
@@ -3284,14 +2937,14 @@ public sealed record DrydockShipFilter(
     // name, and every name the ship has had.
     string? Search = null);
 
-/// <summary>One hull with its history and timeline, newest first, and which revisions still have a document.</summary>
+/// <summary>A ship with its history, timeline and which revisions still have documents.</summary>
 public sealed record DrydockShipDetail(
     DrydockShip Ship,
     List<DrydockRevisionSummary> Revisions,
     HashSet<int> RevisionsWithBlob,
     List<DrydockAudit> Timeline);
 
-/// <summary>One row of a hull's history as the admin panel draws it: a revision's columns without its manifest.</summary>
+/// <summary>One history row for the admin panel, without the manifest.</summary>
 public sealed record DrydockRevisionSummary(
     int Revision,
     DrydockRevisionKind Kind,

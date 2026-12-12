@@ -7,7 +7,7 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._NF.Shipyard.Events;
 
-/// <summary>Buy a berth of this size class for the operator's account.</summary>
+/// <summary>Buys a berth of this size class for the operator's character.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleBuyBerthMessage : BoundUserInterfaceMessage
 {
@@ -19,7 +19,7 @@ public sealed class ShipyardConsoleBuyBerthMessage : BoundUserInterfaceMessage
     }
 }
 
-/// <summary>Sell one of the operator's empty berths. The server checks it is theirs and empty.</summary>
+/// <summary>Sells one of the operator's empty berths.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleSellBerthMessage : BoundUserInterfaceMessage
 {
@@ -31,7 +31,7 @@ public sealed class ShipyardConsoleSellBerthMessage : BoundUserInterfaceMessage
     }
 }
 
-/// <summary>Raise one of the operator's berths to the next class up, paying the difference.</summary>
+/// <summary>Upgrades a berth to the next class, paying the difference.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleUpgradeBerthMessage : BoundUserInterfaceMessage
 {
@@ -44,9 +44,8 @@ public sealed class ShipyardConsoleUpgradeBerthMessage : BoundUserInterfaceMessa
 }
 
 /// <summary>
-/// Offer one of the operator's stored ships to another account. The recipient must be online when
-/// the offer is made and must have a free berth the hull fits; the ship then waits in escrow, in
-/// its own berth, until they answer or the offer expires.
+/// Offers a stored ship to another player. They must be online and have a free berth that fits. The
+/// ship is held until they answer or the offer expires.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleOfferTransferMessage : BoundUserInterfaceMessage
@@ -61,7 +60,7 @@ public sealed class ShipyardConsoleOfferTransferMessage : BoundUserInterfaceMess
     }
 }
 
-/// <summary>The owner withdraws a standing offer. The ship leaves escrow.</summary>
+/// <summary>Withdraws a pending offer.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleCancelTransferMessage : BoundUserInterfaceMessage
 {
@@ -73,7 +72,7 @@ public sealed class ShipyardConsoleCancelTransferMessage : BoundUserInterfaceMes
     }
 }
 
-/// <summary>The recipient takes the ship into a free berth of theirs that fits.</summary>
+/// <summary>Accepts an offer into a free berth that fits.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleAcceptTransferMessage : BoundUserInterfaceMessage
 {
@@ -85,7 +84,7 @@ public sealed class ShipyardConsoleAcceptTransferMessage : BoundUserInterfaceMes
     }
 }
 
-/// <summary>The recipient turns the offer down. The ship leaves escrow.</summary>
+/// <summary>Declines an offer.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleDeclineTransferMessage : BoundUserInterfaceMessage
 {
@@ -97,11 +96,7 @@ public sealed class ShipyardConsoleDeclineTransferMessage : BoundUserInterfaceMe
     }
 }
 
-/// <summary>
-/// Scrap a stored ship for credits. Carries the name the player typed, which the server compares
-/// with the ship's own name before paying anything: the client's locked button is a convenience,
-/// this comparison is the safety.
-/// </summary>
+/// <summary>Sells a stored ship. The server checks the typed name matches before paying.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleSellStoredShipMessage : BoundUserInterfaceMessage
 {
@@ -115,7 +110,7 @@ public sealed class ShipyardConsoleSellStoredShipMessage : BoundUserInterfaceMes
     }
 }
 
-/// <summary>Rename a stored ship. Applied to hull and deed the next time it is retrieved.</summary>
+/// <summary>Renames a stored ship. Applies to hull and deed on the next retrieve.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleRenameStoredShipMessage : BoundUserInterfaceMessage
 {
@@ -129,7 +124,7 @@ public sealed class ShipyardConsoleRenameStoredShipMessage : BoundUserInterfaceM
     }
 }
 
-/// <summary>Move a stored ship to another of the operator's own empty berths that fits.</summary>
+/// <summary>Moves a stored ship to another empty berth of the operator's that fits.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleMoveStoredShipMessage : BoundUserInterfaceMessage
 {
@@ -143,11 +138,7 @@ public sealed class ShipyardConsoleMoveStoredShipMessage : BoundUserInterfaceMes
     }
 }
 
-/// <summary>
-/// The owner pays the fee and takes an impounded ship back into one of their own berths. The
-/// server re-reads the terms, charges the fee it has on the row, checks the berth again, and
-/// refuses a locked impound whatever the client drew.
-/// </summary>
+/// <summary>Pays the impound fee and takes the ship back into one of the owner's berths.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleRedeemImpoundMessage : BoundUserInterfaceMessage
 {
@@ -162,9 +153,7 @@ public sealed class ShipyardConsoleRedeemImpoundMessage : BoundUserInterfaceMess
 }
 
 /// <summary>
-/// The owner gives an impounded ship up rather than pay for it. Carries the name the player
-/// typed, which the server compares with the ship's own before anything moves, as a sale does.
-/// No money moves in either direction.
+/// Gives up an impounded ship instead of paying. The server checks the typed name matches first.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleAbandonShipMessage : BoundUserInterfaceMessage
@@ -179,11 +168,7 @@ public sealed class ShipyardConsoleAbandonShipMessage : BoundUserInterfaceMessag
     }
 }
 
-/// <summary>
-/// The owner moves the deed to one of their ships that is out onto the card in the slot, wherever
-/// the ship is. The server checks the account behind the press owns the hull and strips the deed
-/// from every other card that carries it.
-/// </summary>
+/// <summary>Moves a ship's deed onto the ID card in the slot and removes it from every other card.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleReissueDeedMessage : BoundUserInterfaceMessage
 {

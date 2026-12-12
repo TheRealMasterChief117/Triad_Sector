@@ -462,7 +462,7 @@ public sealed partial class DrydockShipWindow : FancyWindow, ILinkClickHandler, 
         var ship = view.Ship;
         var appraisal = view.Revisions.FirstOrDefault(r => r.Revision == ship.CurrentRevision)?.AppraisedValue;
 
-        var dialog = new DrydockImpoundDialog(ship, appraisal, view.ImpoundDefaultPercent, (amount, redeemable, reason) =>
+        var dialog = new DrydockImpoundDialog(ship, (amount, redeemable, reason) =>
             Act(new DrydockAdminImpoundMessage
             {
                 ShipGuid = ship.ShipGuid,

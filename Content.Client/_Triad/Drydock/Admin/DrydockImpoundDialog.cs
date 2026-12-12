@@ -30,26 +30,14 @@ public sealed class DrydockImpoundDialog : DefaultWindow
     private readonly LineEdit _reason;
     private readonly CheckBox _redeemable;
 
-    private readonly int? _appraisal;
+    private const int MaxFeeLength = 10;
 
-    private const int MaxFeeLength = 12;
-
-    /// <param name="appraisal">
-    /// The current revision's appraisal, or null when none is on file. For a hull that is still in
-    /// the world this is only the last store's figure: the pipeline appraises it again as it is taken.
-    /// </param>
-    /// <param name="defaultPercent">
-    /// Where the slider opens: the round-end sweep's share, carried on the state because its cvar is
-    /// server-only, so an impound by hand charges what the sweep would have unless the admin moves it.
-    /// </param>
-    public DrydockImpoundDialog(DrydockAdminShipDto ship, int? appraisal, int defaultPercent, Action<int, bool, string?> onConfirm)
+    public DrydockImpoundDialog(DrydockAdminShipDto ship, Action<int, bool, string?> onConfirm)
     {
         Title = Loc.GetString("drydock-admin-impound-title", ("ship", ship.Name));
         // A NaN height is "measure the contents"; a zero height is a fixed zero, which the
         // window then clips its contents to.
         SetSize = new Vector2(476, float.NaN);
-
-        _appraisal = appraisal;
 
         var fonts = IoCManager.Resolve<IResourceCache>();
         var bold = fonts.NotoStack("Bold", 12);

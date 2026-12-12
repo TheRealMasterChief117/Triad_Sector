@@ -165,20 +165,20 @@ shipyard-console-error-sale-loaded-from-save = Sale failed: this vessel was load
 shipyard-console-error-no-berths = You do not own any berths!
 shipyard-console-error-no-ships = You do not have any saved ships!
 
-shipyard-console-import-error-in-progress = Import failed: another import is already running.
-shipyard-console-import-error-disabled = Import failed: legacy ship import is disabled on this server.
-shipyard-console-import-error-no-account = Import failed: no player account found for this character.
-shipyard-console-import-error-barred = Import failed: enlisted personnel may not store provisioned equipment.
-shipyard-console-import-error-stale-offer = Import failed: that file is not on the current import list.
-shipyard-console-import-error-no-character = Import failed: no character found for this session.
-shipyard-console-import-error-no-session = Import failed: no active connection found for this character.
-shipyard-console-import-error-empty-file = Import failed: the selected file is empty.
-shipyard-console-import-error-already-imported = Import failed: this file has already been imported.
-shipyard-console-import-error-budget = Import failed: you have reached the import limit for this account.
-shipyard-console-import-error-load-failed = Import failed: the ship file could not be loaded. It may be corrupted.
-shipyard-console-import-error-invalid-grid = Import failed: the loaded file did not produce a valid ship.
-shipyard-console-import-error-already-filed = Import failed: this ship is already filed with the drydock.
-shipyard-console-import-error-store-failed = Import failed: could not file the ship ({$reason}).
+shipyard-console-import-error-in-progress = Import failed: Another import is already running.
+shipyard-console-import-error-disabled = Import failed: Legacy ship imports are disabled on this server.
+shipyard-console-import-error-no-account = Import failed: No player account found for this character.
+shipyard-console-import-error-barred = Import failed: This role cannot import ships.
+shipyard-console-import-error-stale-offer = Import failed: That file is not on the current import list.
+shipyard-console-import-error-no-character = Import failed: No character found for this session.
+shipyard-console-import-error-no-session = Import failed: No active connection found for this character.
+shipyard-console-import-error-empty-file = Import failed: The selected file is empty.
+shipyard-console-import-error-already-imported = Import failed: This file has already been imported.
+shipyard-console-import-error-budget = Import failed: You have reached the import limit for this account.
+shipyard-console-import-error-load-failed = Import failed: The ship file could not be loaded. It may be corrupted.
+shipyard-console-import-error-invalid-grid = Import failed: The loaded file did not produce a valid ship.
+shipyard-console-import-error-already-filed = Import failed: This ship is already filed.
+shipyard-console-import-error-store-failed = Import failed: Could not file the ship ({$reason}).
 
 shipyard-console-saved-ships-title = Saved Ships
 

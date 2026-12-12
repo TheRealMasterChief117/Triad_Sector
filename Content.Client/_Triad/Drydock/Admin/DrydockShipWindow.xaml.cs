@@ -1,6 +1,3 @@
-// One ship in the drydock admin panel.
-using System;
-using System.Collections.Generic;
 using System.Linq;
 using Content.Client._Triad.Shipyard.UI;
 using Content.Client.Guidebook.RichText;
@@ -16,7 +13,6 @@ using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.XAML;
-using Robust.Shared.Maths;
 using Robust.Shared.Utility;
 
 namespace Content.Client._Triad.Drydock.Admin;
@@ -460,7 +456,6 @@ public sealed partial class DrydockShipWindow : FancyWindow, ILinkClickHandler, 
     private void OpenImpoundDialog(DrydockAdminShipViewDto view)
     {
         var ship = view.Ship;
-        var appraisal = view.Revisions.FirstOrDefault(r => r.Revision == ship.CurrentRevision)?.AppraisedValue;
 
         var dialog = new DrydockImpoundDialog(ship, (amount, redeemable, reason) =>
             Act(new DrydockAdminImpoundMessage

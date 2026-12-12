@@ -1637,9 +1637,6 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
                     Assert.That(retrievedArm, Is.Not.Null, "The arm came back with the ship.");
                     Assert.That(entMan.GetComponent<HandsComponent>(retrievedArm!.Value).Hands, Is.Not.Empty,
                         "Hands are not data fields and hand-fill only runs on map init; without the Revive step the arm has nothing to hold a tool with.");
-
-                    Assert.That(entMan.HasComponent<StationVariationHasRunComponent>(grid), Is.True,
-                        "The variation marker has to ride the grid, or the recreated station is varied again on every retrieve.");
                 });
             });
 

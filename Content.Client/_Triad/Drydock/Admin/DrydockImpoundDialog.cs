@@ -1,19 +1,14 @@
-// Triad: the drydock admin panel.
-using System;
+using System.Linq;
 using System.Numerics;
-using Content.Client._NF.Shipyard.UI;
 using Content.Client._Triad.Shipyard.UI;
-using Content.Client.Resources;
 using Content.Client.Stylesheets;
 using Content.Shared._NF.Bank;
 using Content.Shared._Triad.Drydock;
 using Content.Shared._Triad.Drydock.Admin;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
-using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
-using Robust.Shared.Maths;
 
 namespace Content.Client._Triad.Drydock.Admin;
 
@@ -29,13 +24,15 @@ namespace Content.Client._Triad.Drydock.Admin;
 /// </summary>
 public sealed class DrydockImpoundDialog : DefaultWindow
 {
-    private readonly Slider _share;
+    private readonly LineEdit _fee;
     private readonly Label _percent;
     private readonly Label _credits;
     private readonly LineEdit _reason;
     private readonly CheckBox _redeemable;
 
     private readonly int? _appraisal;
+
+    private const int MaxFeeLength = 8;
 
     /// <param name="appraisal">
     /// The current revision's appraisal, or null when none is on file. For a hull that is still in
@@ -72,16 +69,27 @@ public sealed class DrydockImpoundDialog : DefaultWindow
         };
         feeRow.AddChild(new Label { Text = Loc.GetString("drydock-admin-impound-fee"), MinWidth = 52, Modulate = DrydockText.Dim });
 
-        _share = new Slider
+        _fee = new LineEdit
         {
-            MinValue = 0,
-            MaxValue = DrydockImpoundFee.MaxPercent,
-            Value = DrydockImpoundFee.ClampPercent(defaultPercent),
-            Rounded = true,
+            PlaceHolder = Loc.GetString("drydock-admin-impound-fee-placeholder"),
             HorizontalExpand = true,
             Margin = new Thickness(0, 0, 10, 0),
         };
-        feeRow.AddChild(_share);
+
+        _fee.OnTextChanged += args =>
+        {
+            if (args.Text.Length > MaxFeeLength)
+                _fee.Text = args.Text[..MaxFeeLength];
+
+            // Filter to digits only
+            var newText = string.Concat(_fee.Text.Where(char.IsDigit));
+            if (newText != _fee.Text)
+                _fee.Text = newText;
+
+            Refresh();
+        };
+
+        feeRow.AddChild(_fee);
 
         _percent = new Label { MinWidth = 44, Align = Label.AlignMode.Right, FontOverride = bold };
         feeRow.AddChild(_percent);
@@ -89,14 +97,6 @@ public sealed class DrydockImpoundDialog : DefaultWindow
         _credits = new Label { MinWidth = 96, Align = Label.AlignMode.Right, FontOverride = boldLarge, Modulate = DrydockText.Impound };
         feeRow.AddChild(_credits);
         column.AddChild(feeRow);
-
-        column.AddChild(new Label
-        {
-            Text = FeeNote(ship),
-            FontOverride = small,
-            Modulate = DrydockText.Dim,
-            Margin = new Thickness(60, 0, 0, 0),
-        });
 
         // The reason, which the owner reads.
         var reasonRow = new BoxContainer
@@ -183,11 +183,11 @@ public sealed class DrydockImpoundDialog : DefaultWindow
         Contents.AddChild(column);
 
         cancel.OnPressed += _ => Close();
-        _share.OnValueChanged += _ => Refresh();
         confirm.OnPressed += _ =>
         {
+            var amount = int.TryParse(_fee.Text, out var a) ? a : 0;
             onConfirm(
-                (int)_share.Value,
+                amount,
                 _redeemable.Pressed,
                 string.IsNullOrWhiteSpace(_reason.Text) ? null : _reason.Text);
             Close();
@@ -203,17 +203,7 @@ public sealed class DrydockImpoundDialog : DefaultWindow
     /// </summary>
     private void Refresh()
     {
-        var percent = DrydockImpoundFee.ClampPercent((int)_share.Value);
-        _percent.Text = $"{percent}%";
-        _credits.Text = BankSystemExtensions.ToSpesoString(DrydockImpoundFee.Against(_appraisal ?? 0, percent));
-    }
-
-    private string FeeNote(DrydockAdminShipDto ship)
-    {
-        if (_appraisal is not { } appraisal)
-            return Loc.GetString("drydock-admin-impound-fee-note-unknown");
-
-        return Loc.GetString(ship.LiveThisRound ? "drydock-admin-impound-fee-note-live" : "drydock-admin-impound-fee-note",
-            ("appraisal", BankSystemExtensions.ToSpesoString(appraisal)));
+        var amount = int.TryParse(_fee.Text, out var a) ? a : 0;
+        _credits.Text = BankSystemExtensions.ToSpesoString(DrydockImpoundFee.Against(_appraisal ?? 0, amount));
     }
 }

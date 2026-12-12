@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Linq;
-using Content.Client._NF.Shipyard.UI;
 using Content.Client._Triad.Shipyard.UI;
 using Content.Client.Guidebook.RichText;
 using Content.Shared._NF.Bank;
@@ -14,7 +11,6 @@ using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.RichText;
-using Robust.Shared.Maths;
 using Robust.Shared.Utility;
 
 namespace Content.Client._Triad.Drydock.Admin;

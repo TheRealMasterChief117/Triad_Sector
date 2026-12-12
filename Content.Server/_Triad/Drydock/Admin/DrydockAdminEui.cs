@@ -170,7 +170,7 @@ public sealed partial class DrydockAdminEui : BaseEui
             case DrydockAdminImpoundMessage impound:
                 _ = Act(async () =>
                 {
-                    var terms = new DrydockImpound(impound.FeePercent, Clean(impound.Reason), impound.Redeemable, AdminId);
+                    var terms = new DrydockImpound(0, Clean(impound.Reason), impound.Redeemable, AdminId, impound.FeeAmount);
                     var drydock = _entMan.System<DrydockSystem>();
 
                     // A hull still in the world has to be taken out of it first, or the grid flies

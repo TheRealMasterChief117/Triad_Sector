@@ -218,8 +218,8 @@ public sealed class DrydockAdminImpoundMessage : EuiMessageBase
     /// <summary>Shown to the owner and written to the timeline.</summary>
     public string? Reason { get; set; }
 
-    /// <summary>Fee as a percentage of the appraisal, 0 to 100.</summary>
-    public int FeePercent { get; set; }
+    /// <summary>Fee as a fixed amount.</summary>
+    public int FeeAmount { get; set; }
 
     public bool Redeemable { get; set; } = true;
 }

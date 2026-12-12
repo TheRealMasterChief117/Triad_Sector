@@ -566,12 +566,14 @@ public sealed class DrydockStoreContext
 /// revision and of its audit row, where the owner would otherwise be named for a taking they never
 /// asked for.
 /// </param>
-public sealed record DrydockImpound(int FeePercent, string? Reason, bool Redeemable, Guid? ActorUserId)
+public sealed record DrydockImpound(int FeePercent, string? Reason, bool Redeemable, Guid? ActorUserId, int? FixedFee = null)
 {
     public int FeePercent { get; init; } = DrydockImpoundFee.ClampPercent(FeePercent);
 
     /// <summary>Credits owed against a given appraisal, rounded down. Never more than the appraisal.</summary>
     public int FeeAgainst(int appraisal) => DrydockImpoundFee.Against(appraisal, FeePercent);
+
+    public int? FixedFee = FixedFee;
 
     /// <summary>
     /// The timeline row's text: the reason given, the fee with the share and appraisal it was taken

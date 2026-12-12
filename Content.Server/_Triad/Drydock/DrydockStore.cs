@@ -314,6 +314,10 @@ public sealed partial class DrydockStore
             var fee = impound.FeeAgainst(appraisal);
             var now = DateTime.UtcNow;
 
+            // Optional fixed fee for admins
+            if (impound.FixedFee is { } fixedFee)
+                fee = fixedFee;
+
             var moved = await db.DrydockShip
                 .Where(s => s.ShipGuid == shipGuid && s.State == DrydockShipState.Stored)
                 .ExecuteUpdateAsync(set => set

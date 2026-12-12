@@ -1,10 +1,10 @@
-using System;
 using System.Threading.Tasks;
+using System.Globalization;
 using Content.Server.Chat.Managers;
 using Content.Server.Database;
 using Content.Server._Triad.RoundEnd;
+using Content.Server._Triad.Timing;
 using Content.Server.Shuttles.Components;
-using Content.Shared._DV.CCVars;
 using Content.Shared._NF.Shipyard.Components;
 using Content.Shared._Triad.CCVar;
 using Content.Shared._Triad.Drydock;
@@ -170,7 +170,7 @@ public sealed partial class DrydockSystem
 
     internal string SweepImpoundReason()
     {
-        var date = DateTime.UtcNow.Date.AddYears(_cfg.GetCVar(DCCVars.YearOffset)).ToString("dd MMMM yyyy");
+        var date = ServerDateSystem.ServerDate.ToString("dd MMMM yyyy", CultureInfo.CurrentCulture);
         return Loc.GetString("drydock-sweep-impound-reason", ("date", date));
     }
 

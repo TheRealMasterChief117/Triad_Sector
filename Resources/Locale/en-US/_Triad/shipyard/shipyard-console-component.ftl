@@ -27,9 +27,9 @@ shipyard-console-lockout-subtitle = BIOMETRIC MISMATCH
 shipyard-console-lockout-body = This card is registered to another operator.
 
 shipyard-console-denied-subtitle = Enlisted personnel may not store provisioned equipment.
-shipyard-console-purchase-ship-out = You already have a ship underway.
+shipyard-console-purchase-ship-out = You already have a ship underway, or you have more than two ships out.
 
-shipyard-console-reissue-ship = · {$class} · underway
+shipyard-console-reissue-ship = · {$class} · in space
 shipyard-console-reissue-button = Transfer deed
 shipyard-console-reissue-tooltip = Moves this ship's deed to the inserted card and removes it from every other card.
 

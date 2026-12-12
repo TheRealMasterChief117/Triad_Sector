@@ -100,6 +100,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
     private int? _lastBerthRowCount = null;
 
+    private int _maxShipsOut;
+
     // Triad: legacy import, the same pair for the import rows. An import is not sliced and reports
     // nothing, so its timer runs uninterrupted from the moment the payload is sent, which is after
     // the confirm and the file read rather than at the press, and its button keeps the dots.
@@ -230,6 +232,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         SellShipButton.OnPressed += (args) => { OnSellShip?.Invoke(args); };
         // UnassignDeedButton.OnPressed += (args) => { OnUnassignDeed?.Invoke(args); }; // Triad: removed with the Unassign button
         // RenameButton.OnPressed += OnRenameButtonPressed; // Triad: removed with the footer Rename
+
+        _cfg.OnValueChanged(TriadCCVars.DrydockMaximumShipsOut, v => _maxShipsOut = v, true);
 
         // Triad: drydock tab
         ReissueButton.OnPressed += _ =>
@@ -701,7 +705,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         }
         _freeListings = state.FreeListings;
         _validId = state.IsTargetIdPresent;
-        _shipOutBlocksPurchase = state.Drydock.DrydockEnabled && state.Drydock.ShipsOut.Count > 0; // Triad: one civilian ship out per account
+        _shipOutBlocksPurchase = state.Drydock.DrydockEnabled && state.Drydock.ShipsOut.Count >= _maxShipsOut; // Triad: one civilian ship out per account
         _drydockEnabled = state.Drydock.DrydockEnabled; // Triad: drydock, listings quote the berth
         PopulateProducts(_lastAvailableProtos, _lastUnavailableProtos, _freeListings, _validId);
 
@@ -749,7 +753,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         PopulateImpounds();
         PopulateOffers();
         _operationRunning = state.Drydock.StoreProgressPercent != null;
-        PopulateBerths(state.Drydock.Berths, canRetrieve: state.IsTargetIdPresent && state.ShipDeedTitle == null && !state.FreeListings && state.Drydock.ShipsOut.Count == 0);
+        PopulateBerths(state.Drydock.Berths, canRetrieve: state.IsTargetIdPresent && state.ShipDeedTitle == null && !state.FreeListings && state.Drydock.ShipsOut.Count < _maxShipsOut);
 
         PopulateBuyMenu(state.Drydock.BerthPrices);
 
@@ -859,7 +863,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             row.StoreButton.Disabled = !fits || !_validId || _store.Active || _reclaiming == null && _lastDeedShip is { Docked: false };
             row.StoreButton.ToolTip = _incoming.ContainsKey(row.BerthId) ? Loc.GetString("shipyard-console-store-takes-landing") : null;
 
-            row.CleanButton.Visible = !row.StoreButton.Disabled;
+            row.CleanButton.Visible = !row.StoreButton.Disabled && row.StoreButton.Visible;
         }
     }
 
@@ -1553,7 +1557,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             text.AddChild(headlineLabel);
 
             // Taking the offer uses one free berth; warn when that leaves fewer than the ships out.
-            if (offer.LandsInBerthId != null && _shipsOut.Count > 0 && _freeBerths.Count - 1 < _shipsOut.Count)
+            if (offer.LandsInBerthId != null && _shipsOut.Count >= _maxShipsOut && _freeBerths.Count - 1 < _shipsOut.Count)
             {
                 var stranded = _lastDeedShip?.Name
                     ?? _shipsOut[0].Name

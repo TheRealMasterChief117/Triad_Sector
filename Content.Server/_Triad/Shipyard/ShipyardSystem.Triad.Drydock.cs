@@ -552,7 +552,7 @@ public sealed partial class ShipyardSystem
                 if (!_lastTaxedShips.TryGetValue(slot.Occupant.ShipGuid, out var lastTaxedRound)
                     || lastTaxedRound != DrydockRoundId)
                 {
-                    needsTaxed = true;
+                    needsTaxed = taxAmount != 0;
                 }
 
                 // Hide vessels that do not belong to that character
@@ -715,12 +715,12 @@ public sealed partial class ShipyardSystem
     private readonly HashSet<Guid> _retrievesInFlight = new();
 
     /// <summary>
-    /// Whether the account already has a ship out or a retrieve running. Only one ship out per
-    /// account.
+    /// Whether the account reaches the maximum number of ships out or has a retrieve running. Uses the maximum ships out cvar.
     /// </summary>
     internal bool HasShipOut(Guid account)
     {
-        return _retrievesInFlight.Contains(account) || CivilianShipsOut(account).Count > 0;
+        var maxShips = _configManager.GetCVar(TriadCCVars.DrydockMaximumShipsOut);
+        return _retrievesInFlight.Contains(account) || CivilianShipsOut(account).Count >= maxShips;
     }
 
     /// <summary>Refuses a purchase while the account has a ship out. Voucher purchases are exempt.</summary>

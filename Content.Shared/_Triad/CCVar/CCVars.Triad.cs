@@ -74,6 +74,12 @@ public sealed class TriadCCVars
     public static readonly CVarDef<int> DrydockBerthLimit =
         CVarDef.Create("triad.drydock.berth_limit", 7, CVar.REPLICATED);
 
+    /// <summary>
+    /// The amount of saved ships a player can have out in space at once. 0 means unlimited.
+    /// </summary>
+    public static readonly CVarDef<int> DrydockMaximumShipsOut =
+        CVarDef.Create("triad.drydock.max_ships_out", 2, CVar.REPLICATED);
+
     /// <summary>How long a transfer offer lasts before it expires. Survives logouts and restarts.</summary>
     public static readonly CVarDef<int> DrydockTransferOfferSeconds =
         CVarDef.Create("triad.drydock.transfer_offer_seconds", 1800, CVar.SERVERONLY);

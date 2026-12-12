@@ -5,7 +5,7 @@ namespace Content.Server._Triad.Timing;
 
 public sealed partial class ServerDateSystem : EntitySystem
 {
-    [Dependency] private IConfigurationManager _config = default!; // DeltaV
+    [Dependency] private IConfigurationManager _config = default!;
 
     private static int _yearOffset;
     public static DateTime ServerDate => DateTime.Today.AddYears(_yearOffset);

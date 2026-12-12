@@ -62,7 +62,7 @@ drydock-error-ship-other-character = Error: That ship belongs to another of your
 
 ## Purchase
 
-drydock-error-purchase-ship-out = Error: You already have a ship underway.
+drydock-error-purchase-ship-out = Error: You already have a ship underway, or you have more than two ships out.
 drydock-error-berth-grant-failed = Error: The berth that came with your ship could not be recorded. It has been logged.
 drydock-error-purchase-class-full = Error: This character already owns a {$class} berth, the most allowed. Free or sell it before buying this ship.
 drydock-purchase-berth-added = A berth has been added to your account.

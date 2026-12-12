@@ -166,7 +166,6 @@ drydock-admin-berth-move-here = Move here
 drydock-admin-berth-occupied = occupied
 drydock-admin-berth-too-small = too small
 drydock-admin-berth-other-character = Belongs to another character, or holds their ship.
-# An empty berth that is the unberthed ship's last: where Release puts it.
 drydock-admin-berth-last = | Empty · {$ship}'s last berth
 
 drydock-admin-sale-title = Restore {$ship} from sale

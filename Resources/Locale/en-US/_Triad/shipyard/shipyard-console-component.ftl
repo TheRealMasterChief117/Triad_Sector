@@ -42,7 +42,7 @@ shipyard-console-berths-free = {$free} of {$total} berths free
 shipyard-console-berths-limit = {" "}· {$owned}/{$limit} owned by this bank account
 shipyard-console-berth-limit = This character already owns {$limit} berths.
 shipyard-console-berth-max = You have reached max amount of berths! ({$owned}/{$limit})
-shipyard-console-berth-class-limit = This character already owns the most {$class} berths allowed.
+shipyard-console-berth-class-limit = This character already owns the maximum {$class} berths allowed.
 
 shipyard-console-storing-button = Storing
 shipyard-console-retrieving-button = Retrieving
@@ -188,8 +188,6 @@ shipyard-console-saved-ships-transfer-hint = Press Transfer owner to pick a char
 shipyard-console-saved-ships-transfer-pick = Pick the character to receive { $ship }.
 shipyard-console-saved-ships-transfer-only-one = You need another character to transfer this ship.
 shipyard-console-saved-ships-transfer-berth-limit = This character has no room for another berth of this class.
-drydock-lobby-transfer-berth-limit = That character already owns {$limit} berths, so it cannot take this ship and its berth.
-drydock-lobby-transfer-berth-class-limit = That character already owns the most berths of this class allowed, so it cannot take this ship and its berth.
 shipyard-console-saved-ships-transfer-cancel = Cancel transfer
 shipyard-console-saved-ships-transfer-confirm-title = Transfer { $ship }
 shipyard-console-saved-ships-transfer-confirm-body = Give { $ship } to [bold]{ $character }[/bold]?
@@ -198,3 +196,6 @@ shipyard-console-saved-ships-unknown-character = Unknown character
 shipyard-console-exporting = Exporting...
 shipyard-console-export-done = Ship exported.
 shipyard-console-export-failed = Export failed.
+
+drydock-lobby-transfer-berth-limit = That character reaches the maximum berth limit of {$limit}!
+drydock-lobby-transfer-berth-class-limit = That character already owns the maximum berths of that size class.

@@ -55,8 +55,8 @@ drydock-error-named-berth-too-small = Error: That berth does not support that hu
 drydock-error-berth-occupied = Error: That berth is occupied!
 drydock-error-berth-wrong-state = Error: That ship is not in a state that allows it.
 drydock-error-berth-conflict = Error: Ship conflicts
-drydock-error-berth-limit = Error: This character already owns {$limit} berths, the most allowed. Sell one first.
-drydock-error-berth-class-limit = Error: This character already owns as many berths of that class as allowed.
+drydock-error-berth-limit = Error: This character already owns the maximum of {$limit} berths. Sell one first.
+drydock-error-berth-class-limit = Error: This character reaches the maximum amount of berths for that size class.
 drydock-error-berth-class-limit-named = Error: This character already owns {$limit} {$class} berth, the most allowed.
 drydock-error-ship-other-character = Error: That ship belongs to another of your characters.
 

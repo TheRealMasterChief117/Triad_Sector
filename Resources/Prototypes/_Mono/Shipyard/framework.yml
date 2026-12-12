@@ -31,7 +31,7 @@
   minPlayers: 0
   stations:
     Framework:
-      stationProto: StandardFrontierExpeditionVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Framework CIV{1}'

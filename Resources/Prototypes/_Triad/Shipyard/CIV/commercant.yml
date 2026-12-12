@@ -28,7 +28,7 @@
   minPlayers: 0
   stations:
     Commercant:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       components:
       - type: StationNameSetup
         mapNameTemplate: 'Commerçant CIV{1}'

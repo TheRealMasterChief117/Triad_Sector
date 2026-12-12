@@ -8,11 +8,11 @@ namespace Content.Shared._NF.Shipyard.Components;
 
 public sealed partial class ShipyardConsoleComponent
 {
-    /// <summary>Who can use this console's drydock.</summary>
+    /// <summary>Who can use this console's drydock?</summary>
     [DataField]
     public EntityWhitelist? ShipSaveWhitelist;
 
-    /// <summary>Triad: who is barred from this console's drydock.</summary>
+    /// <summary>Who is barred from this console's drydock?</summary>
     [DataField]
     public EntityWhitelist? ShipSaveBlacklist;
 

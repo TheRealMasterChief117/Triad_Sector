@@ -31,7 +31,7 @@
   minPlayers: 0
   stations:
     Hammerhead:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Hammerhead MIL{1}'

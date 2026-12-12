@@ -28,7 +28,7 @@
   minPlayers: 0
   stations:
     Ledokol:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       gridComponents:
       - type: VesselInfo
         description: "Why did I come to this sector?"

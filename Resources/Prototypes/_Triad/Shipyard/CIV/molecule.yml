@@ -27,7 +27,7 @@
   minPlayers: 0
   stations:
     Molecule:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       components:
       - type: StationNameSetup
         mapNameTemplate: 'Molecule SCI{1}'

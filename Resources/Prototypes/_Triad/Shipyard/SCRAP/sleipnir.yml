@@ -24,7 +24,7 @@
   minPlayers: 0
   stations:
     Sleipnir:
-      stationProto: StandardFrontierExpeditionVessel
+      stationProto: StandardTriadExpedVessel
       components:
       - type: StationNameSetup
         mapNameTemplate: 'Sleipnir SCAV{1}'

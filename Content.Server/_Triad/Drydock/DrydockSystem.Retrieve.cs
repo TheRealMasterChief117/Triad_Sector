@@ -1509,14 +1509,14 @@ public sealed partial class DrydockSystem
     /// prototype because gameMap requires a mapPath, and a fallback has no map to point at; a
     /// prototype naming a file it never loads would be a lie in the data.
     ///
-    /// <para><c>StandardFrontierVessel</c> is what every vessel's own station config names, so this
+    /// <para><c>StandardTriadVessel</c> is what every vessel's own station config names, so this
     /// differs from a purchased ship's station only in carrying no per-vessel job list, name
     /// template or vessel id. It brings the station records, expedition data and job spawning that
     /// being stationless takes away.</para>
     /// </summary>
     private static readonly StationConfig GenericVesselStation = new()
     {
-        StationPrototype = "StandardFrontierVessel",
+        StationPrototype = "StandardTriadVessel",
         StationComponentOverrides = new ComponentRegistry(),
     };
 
@@ -1576,13 +1576,6 @@ public sealed partial class DrydockSystem
     /// </summary>
     private void RecreateStation(EntityUid grid, DrydockShip record)
     {
-        // The roundstart variation passes run on every new station and read this marker off the
-        // station, which is recreated below, so a retrieved ship was re-varied on every retrieve:
-        // fresh trash and spills each time, some of it inside the hull. The marker on the grid is
-        // what the rule now honours, and it rides the document, so a ship is varied once at most.
-        // Stamped before the vessel check: a stationless retrieve must not be varied later either.
-        EnsureComp<StationVariationHasRunComponent>(grid);
-
         var vesselProto = ResolveVesselProto(grid, record);
 
         StationConfig stationConfig;

@@ -28,7 +28,7 @@
   minPlayers: 0
   stations:
     Ugol:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Ugol CIV{1}'

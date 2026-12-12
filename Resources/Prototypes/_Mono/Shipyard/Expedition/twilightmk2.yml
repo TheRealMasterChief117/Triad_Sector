@@ -27,7 +27,7 @@
   minPlayers: 0
   stations:
     twilightmk2:
-      stationProto: StandardFrontierExpeditionVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Twilight MkII MIL{1}'

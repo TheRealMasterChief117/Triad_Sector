@@ -31,7 +31,7 @@
   minPlayers: 0
   stations:
     Snakelet:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       components:
       - type: StationNameSetup
         mapNameTemplate: 'Snakelet PDV{1}'

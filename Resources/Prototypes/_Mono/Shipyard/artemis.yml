@@ -26,7 +26,7 @@
   minPlayers: 0
   stations:
     Artemis:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Artemis MED{1}'

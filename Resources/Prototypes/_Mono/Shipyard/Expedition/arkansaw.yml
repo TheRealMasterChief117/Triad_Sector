@@ -28,7 +28,7 @@
   minPlayers: 0
   stations:
     Arkansaw:
-      stationProto: StandardFrontierExpeditionVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Arkansaw EXP{1}'

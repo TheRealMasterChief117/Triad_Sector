@@ -27,7 +27,7 @@
   minPlayers: 0
   stations:
     Sellsword:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Sellsword MIL{1}'

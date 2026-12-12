@@ -28,7 +28,7 @@
   minPlayers: 0
   stations:
     Davay:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Davay CIV{1}'

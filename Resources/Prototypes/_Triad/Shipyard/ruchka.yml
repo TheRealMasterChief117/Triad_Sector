@@ -28,7 +28,7 @@
   minPlayers: 0
   stations:
     Ruchka:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Ruchka CIV{1}'

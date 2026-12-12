@@ -22,7 +22,7 @@
   minPlayers: 0
   stations:
     Comet:
-      stationProto: StandardFrontierExpeditionVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Comet EXP{1}'

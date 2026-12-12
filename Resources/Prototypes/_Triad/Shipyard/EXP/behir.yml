@@ -24,7 +24,7 @@
   minPlayers: 0
   stations:
     Behir:
-      stationProto: StandardFrontierExpeditionVessel
+      stationProto: StandardTriadExpedVessel
       components:
       - type: StationNameSetup
         mapNameTemplate: 'Behir EXP{1}'

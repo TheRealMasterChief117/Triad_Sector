@@ -24,7 +24,7 @@
   minPlayers: 0
   stations:
     Sulak:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Sulak MIL{1}'

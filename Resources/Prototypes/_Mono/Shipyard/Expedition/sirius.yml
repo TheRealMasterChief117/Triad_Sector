@@ -27,7 +27,7 @@
   minPlayers: 0
   stations:
     Sirius:
-      stationProto: StandardFrontierExpeditionVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Sirius EXP{1}'

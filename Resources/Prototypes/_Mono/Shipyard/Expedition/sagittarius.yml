@@ -24,7 +24,7 @@
   minPlayers: 0
   stations:
     Sagittarius:
-      stationProto: StandardFrontierExpeditionVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'HT Sagittarius EXP{1}'

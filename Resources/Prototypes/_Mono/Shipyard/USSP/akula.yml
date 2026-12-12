@@ -23,7 +23,7 @@
   minPlayers: 0
   stations:
     Akula:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Akula MIL{1}'

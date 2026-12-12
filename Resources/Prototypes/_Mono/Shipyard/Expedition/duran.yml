@@ -24,7 +24,7 @@
   minPlayers: 0
   stations:
     Duran:
-      stationProto: StandardFrontierExpeditionVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Duran EXP{1}'

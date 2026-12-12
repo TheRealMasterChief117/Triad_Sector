@@ -26,7 +26,7 @@
   minPlayers: 0
   stations:
     Kunai:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVesselel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Kunai MIL{1}'

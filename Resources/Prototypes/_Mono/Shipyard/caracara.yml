@@ -27,7 +27,7 @@
   minPlayers: 0
   stations:
     caracara:
-      stationProto: StandardFrontierVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Caracara CIV{1}'

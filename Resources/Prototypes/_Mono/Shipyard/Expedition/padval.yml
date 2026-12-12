@@ -26,7 +26,7 @@
   minPlayers: 0
   stations:
     Padval:
-      stationProto: StandardFrontierExpeditionVessel
+      stationProto: StandardTriadExpedVessel
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Padval EXP{1}'

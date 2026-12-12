@@ -318,6 +318,12 @@ public sealed class DrydockBerth
     public Player Owner { get; set; } = default!;
 
     /// <summary>
+    /// Character slot the berth belongs to. Null is shared by all the owner's characters (legacy
+    /// rows and admin grants).
+    /// </summary>
+    public int? CharacterIndex { get; set; }
+
+    /// <summary>
     /// The largest size class this berth accepts, stored as text for the same reason the ship's
     /// class is: a content-side taxonomy change cannot invalidate rows. Compared in code after
     /// parsing, never in SQL; an owner has a handful of berths.

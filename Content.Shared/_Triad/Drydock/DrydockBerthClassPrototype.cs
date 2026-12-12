@@ -15,4 +15,8 @@ public sealed partial class DrydockBerthClassPrototype : IPrototype
     /// <summary>What a berth of this class costs to buy. Upgrades charge the difference.</summary>
     [DataField(required: true)]
     public int Price;
+
+    /// <summary>Most berths of this class one character can own. Null means no limit.</summary>
+    [DataField]
+    public int? MaxPerCharacter;
 }

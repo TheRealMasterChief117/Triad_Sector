@@ -180,7 +180,9 @@ public sealed record DrydockAdminBerthDto(
     string? OccupantName,
     string? OccupantSizeClass,
     string? OccupantState,
-    int? OccupantCharacter = null);
+    int? OccupantCharacter = null,
+    // The berth's own character, or null for a shared berth.
+    int? CharacterIndex = null);
 
 [Serializable, NetSerializable]
 public sealed record DrydockAdminEscrowDto(
@@ -284,6 +286,9 @@ public sealed class DrydockAdminGrantBerthMessage : EuiMessageBase
 
     /// <summary>A <c>ShipSizeClass</c> name.</summary>
     public string MaxSizeClass { get; set; } = string.Empty;
+
+    /// <summary>Character slot the berth is for, or null for shared.</summary>
+    public int? CharacterIndex { get; set; }
 }
 
 [Serializable, NetSerializable]

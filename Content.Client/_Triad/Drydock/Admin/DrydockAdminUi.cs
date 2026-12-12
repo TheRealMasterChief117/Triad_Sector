@@ -389,9 +389,9 @@ internal static class DrydockAdminUi
             if (outlined)
                 row.SetSelected(true);
 
-            if (ship?.CharacterIndex is { } character && !empty
-                && berth.OccupantShipGuid != ship.ShipGuid
-                && berth.OccupantCharacter is { } other && other != character)
+            if (ship?.CharacterIndex is { } character
+                && (!empty && berth.OccupantShipGuid != ship.ShipGuid && berth.OccupantCharacter is { } other && other != character
+                    || berth.CharacterIndex is { } berthCharacter && berthCharacter != character))
             {
                 row.Modulate = Color.White.WithAlpha(0.45f);
                 row.MenuButton.Disabled = true;
@@ -402,11 +402,12 @@ internal static class DrydockAdminUi
         }
     }
 
-    public static List<DrydockMenuButton.Item> GrantItems(Guid owner, Action<EuiMessageBase> act)
+    /// <param name="character">Read at press time: the slot the berth goes to, or null for a shared berth.</param>
+    public static List<DrydockMenuButton.Item> GrantItems(Guid owner, Action<EuiMessageBase> act, Func<int?> character)
     {
         return Enum.GetValues<ShipSizeClass>()
             .Select(cls => new DrydockMenuButton.Item(DrydockText.Class(cls.ToString()), null, true,
-                () => act(new DrydockAdminGrantBerthMessage { OwnerUserId = owner, MaxSizeClass = cls.ToString() })))
+                () => act(new DrydockAdminGrantBerthMessage { OwnerUserId = owner, MaxSizeClass = cls.ToString(), CharacterIndex = character() })))
             .ToList();
     }
 

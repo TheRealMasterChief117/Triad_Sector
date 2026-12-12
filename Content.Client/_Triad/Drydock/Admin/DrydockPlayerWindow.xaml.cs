@@ -122,7 +122,8 @@ public sealed partial class DrydockPlayerWindow : FancyWindow, ILinkClickHandler
         var free = view.Berths.Count(b => b.OccupantShipGuid == null);
         BerthsTitle.Text = Loc.GetString("drydock-admin-berths-count", ("free", free), ("total", view.Berths.Count));
         DrydockAdminUi.BuildBerths(BerthContainer, view.Berths, null, view.HighlightBerth, _stripes, Act, () => null);
-        GrantBerthButton.SetItems(DrydockAdminUi.GrantItems(view.UserId, Act));
+        GrantBerthButton.SetItems(DrydockAdminUi.GrantItems(view.UserId, Act,
+            () => _filterId > 0 && _filterId < _filterSlots.Count ? _filterSlots[_filterId] : null));
     }
 
     /// <summary>Every slot that has a character or a ship, in the order the characters come.</summary>

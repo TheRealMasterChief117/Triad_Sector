@@ -82,6 +82,13 @@ public sealed class TriadCCVars
         CVarDef.Create("triad.drydock.berth_refund", 0.5f, CVar.SERVERONLY);
 
     /// <summary>
+    /// How many berths one character can own. Shared berths and admin grants don't count. 0 or less
+    /// means no limit. Per-class limits are set by maxPerCharacter on drydockBerthClass.
+    /// </summary>
+    public static readonly CVarDef<int> DrydockBerthLimit =
+        CVarDef.Create("triad.drydock.berth_limit", 7, CVar.REPLICATED);
+
+    /// <summary>
     /// How long a transfer offer stands before it expires and the ship leaves escrow. The clock is
     /// the persisted deadline on the offer row, so it keeps running through the recipient logging
     /// off and through a server restart, and both sides read the same remaining time from it.

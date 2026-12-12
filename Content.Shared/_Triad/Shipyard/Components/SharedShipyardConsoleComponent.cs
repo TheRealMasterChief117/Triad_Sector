@@ -45,6 +45,12 @@ public sealed partial class ShipyardConsoleComponent
     public DrydockTabState CachedDrydock = DrydockTabState.Empty;
 
     /// <summary>
+    /// Account and character the cached drydock state was read for, so a purchase never checks
+    /// limits against someone else's berths.
+    /// </summary>
+    public (Guid Account, int? Character)? CachedDrydockFor;
+
+    /// <summary>
     /// Legacy saves this operator may import, cached for the same reason
     /// <see cref="CachedDrydock"/> is. Kept as its own field rather than folded into
     /// <see cref="CachedDrydock"/>: it is written from the import message handlers, not the

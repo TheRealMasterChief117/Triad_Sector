@@ -19,7 +19,9 @@
 - type: drydockBerthClass
   id: Capital
   price: 40000
+  maxPerCharacter: 1
 
 - type: drydockBerthClass
   id: SuperCapital
   price: 80000
+  maxPerCharacter: 1

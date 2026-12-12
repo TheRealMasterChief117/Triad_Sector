@@ -1080,6 +1080,10 @@ namespace Content.Server.Database.Migrations.Postgres
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("BerthId"));
 
+                    b.Property<int?>("CharacterIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("character_index");
+
                     b.Property<int>("Kind")
                         .HasColumnType("integer")
                         .HasColumnName("kind");

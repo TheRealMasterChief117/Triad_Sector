@@ -17,6 +17,7 @@ public sealed partial class ShipyardSystem
     [Dependency] private IChatManager _chatManager = default!;
 
     private static readonly Color ConsoleErrorColor = Color.FromHex("#ff6b6b");
+    private static readonly Color ConsoleInfoColor = Color.FromHex("#8fd18f");
 
     /// <summary>
     /// Refuses a press at a shipyard console: the deny sound, and <paramref name="reason"/> in the
@@ -40,5 +41,15 @@ public sealed partial class ShipyardSystem
         var wrapped = Loc.GetString("chat-manager-server-wrap-message", ("message", FormattedMessage.EscapeText(reason)));
         _chatManager.ChatMessageToOne(ChatChannel.Server, reason, wrapped, default, false, session.Channel, ConsoleErrorColor);
         _adminLogger.Add(LogType.ShipYardUsage, LogImpact.Low, $"{ToPrettyString(player):actor} was refused at a shipyard console: {reason}");
+    }
+
+    /// <summary>Writes a console notice to the chat of <paramref name="player"/> only.</summary>
+    internal void ReportConsoleInfo(EntityUid player, string message)
+    {
+        if (!_player.TryGetSessionByEntity(player, out var session))
+            return;
+
+        var wrapped = Loc.GetString("chat-manager-server-wrap-message", ("message", FormattedMessage.EscapeText(message)));
+        _chatManager.ChatMessageToOne(ChatChannel.Server, message, wrapped, default, false, session.Channel, ConsoleInfoColor);
     }
 }

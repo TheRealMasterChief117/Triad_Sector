@@ -26,7 +26,7 @@ public sealed partial class LobbySavedShipsUIController : UIController, IOnSyste
 
     private void OnBerthInfoResponse(LobbyDrydockBerthInfoResponse msg)
     {
-        _window?.UpdateUi(msg.Berths);
+        _window?.UpdateUi(msg.Berths, msg.OwnBerthClasses);
     }
 
     private void OnExportFinish(bool? success)

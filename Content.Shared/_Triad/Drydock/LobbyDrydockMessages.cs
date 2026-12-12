@@ -11,6 +11,9 @@ public sealed class LobbyDrydockBerthInfoRequest : EntityEventArgs;
 public sealed class LobbyDrydockBerthInfoResponse(List<DrydockBerthInfo> berths) : EntityEventArgs
 {
     public List<DrydockBerthInfo> Berths = berths;
+
+    /// <summary>Berth classes each character owns, used to grey out move targets.</summary>
+    public Dictionary<int, List<string>> OwnBerthClasses = new();
 }
 
 [Serializable, NetSerializable]

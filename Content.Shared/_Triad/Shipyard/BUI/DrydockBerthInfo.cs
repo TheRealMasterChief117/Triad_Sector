@@ -51,6 +51,9 @@ public sealed class DrydockBerthInfo
 
     public int? OccupantCharacterIndex;
 
+    /// <summary>Character this berth belongs to, or null for a shared berth.</summary>
+    public int? CharacterIndex;
+
     public bool NeedsTaxed = false;
 
     public DrydockBerthInfo(int berthId, string maxSizeClass, int sellValue, int? upgradePrice, string? upgradeClass,

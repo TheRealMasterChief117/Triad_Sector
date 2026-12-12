@@ -27,6 +27,12 @@ public enum DrydockBerthResult : byte
 
     /// <summary>Two writers wanted the same berth and the unique index picked one. Nothing was written; retry is safe.</summary>
     Conflict,
+
+    /// <summary>The character is at its berth limit.</summary>
+    BerthLimit,
+
+    /// <summary>The character is at its limit for this berth class.</summary>
+    BerthClassLimit,
 }
 
 /// <summary>What filing a revision produced: the outcome, and on success the revision number and the berth the ship now sits in.</summary>

@@ -107,6 +107,30 @@ public sealed partial class ShipyardSystem
     }
 
     /// <summary>
+    /// Refuses a purchase if the bundled berth would break the character's class limit, using the
+    /// console's cached berths. A cache read for someone else refuses nothing; the berth grant
+    /// checks again.
+    /// </summary>
+    internal bool RefuseFullBerthClass(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, VesselPrototype vessel, EntityUid grid)
+    {
+        if (!_configManager.GetCVar(TriadCCVars.DrydockEnabled)
+            || vessel.AddComponents.ContainsKey(Factory.GetComponentName<ShipSavingBlacklistComponent>())
+            || !TryGetPurchaseBerthClass(vessel.ID, grid, out var sizeClass)
+            || !TryGetOperatorAccount(player, out var account)
+            || component.CachedDrydockFor != (account, _drydock.CharacterOf(player)))
+        {
+            return false;
+        }
+
+        var hit = DrydockBerthLimits.Check(DrydockCaps(), component.CachedDrydock.OwnBerthClasses, sizeClass);
+        if (hit != DrydockBerthLimitHit.Class)
+            return false;
+
+        DenyWithReason(player, uid, component, Loc.GetString("drydock-error-purchase-class-full", ("class", sizeClass.ToString())));
+        return true;
+    }
+
+    /// <summary>
     /// This method gives the given accounts the the taxed fee. The tax is split evenly between all sector accounts
     /// </summary>
     public void RouteDrydockTaxToAccountsEvenly(IEnumerable<SectorBankAccount> accounts, int taxed)
@@ -192,14 +216,32 @@ public sealed partial class ShipyardSystem
             }
         }
 
-        _ = GrantPurchasedBerthAsync(owner, sizeClass, kind, paid, ev.Purchaser);
+        _ = GrantPurchasedBerthAsync(owner, _drydock.CharacterOf(ev.Purchaser), sizeClass, kind, paid, ev.Purchaser);
     }
 
-    private async Task GrantPurchasedBerthAsync(Guid owner, ShipSizeClass sizeClass, DrydockBerthKind kind, int paid, EntityUid purchaser)
+    private async Task GrantPurchasedBerthAsync(Guid owner, int? character, ShipSizeClass sizeClass, DrydockBerthKind kind, int paid, EntityUid purchaser)
     {
         try
         {
-            await _drydockStore.AddBerth(owner, sizeClass, kind, paid, owner, DrydockRoundId);
+            // The purchase refused a full class from the console's cache already; this is the
+            // backstop for a stale cache. The hull stays sold, it just has no berth to file into.
+            var (outcome, _) = await _drydockStore.TryAddBerth(owner, character, sizeClass, kind, paid, owner, DrydockRoundId, DrydockCaps());
+            if (outcome != DrydockBerthResult.Success)
+            {
+                // At a limit the ship simply comes without a berth; the fee goes back without a word.
+                if (paid > 0)
+                {
+                    RouteDrydockTaxToAccount(-paid);
+                    if (!TerminatingOrDeleted(purchaser))
+                        _bank.TryBankDeposit(purchaser, paid, new MarketRecord { Kind = MarketTransactionKind.DrydockBerth });
+                }
+            }
+            else if (!TerminatingOrDeleted(purchaser))
+            {
+                ReportConsoleInfo(purchaser, paid > 0
+                    ? Loc.GetString("drydock-purchase-berth-added-paid", ("price", BankSystemExtensions.ToSpesoString(paid)))
+                    : Loc.GetString("drydock-purchase-berth-added"));
+            }
         }
         catch (Exception e)
         {
@@ -428,7 +470,9 @@ public sealed partial class ShipyardSystem
                 TransferOffers = new(),
                 Captains = new(),
                 ImpoundedShips = new(),
+                OwnBerthClasses = new(),
             };
+            component.CachedDrydockFor = null;
             CacheDrydockAccess(component, player, null);
             RefreshDrydockUi(uid, component, player, uiKey);
             return;
@@ -462,7 +506,7 @@ public sealed partial class ShipyardSystem
 
         // Independent of each other too: one draws on the online list above, the other on the two
         // offer sets, neither on both.
-        var freeClassesTask = _drydockStore.GetFreeBerthClasses(online.Select(s => s.UserId.UserId));
+        var freeClassesTask = _drydockStore.GetFreeBerthClasses(online.ToDictionary(s => s.UserId.UserId, s => SelectedCharacter(s.UserId)));
         var namesTask = _drydockStore.GetPlayerNames(offersOut.Values.Select(t => t.ToUserId).Concat(offersIn.Select(o => o.Transfer.FromUserId)));
         await Task.WhenAll(freeClassesTask, namesTask);
         var freeClasses = await freeClassesTask;
@@ -477,6 +521,10 @@ public sealed partial class ShipyardSystem
 
         if (!_prefManager.TryGetCachedPreferences(actor.PlayerSession.UserId, out var preferences))
             return;
+
+        // The character's own berths and the shared ones; every other character's are not its to see.
+        var character = preferences.SelectedCharacterIndex;
+        slots = slots.Where(s => s.Berth.CharacterIndex == null || s.Berth.CharacterIndex == character).ToList();
 
         // Only show ships that belong to the character
         var storedShips = rows
@@ -544,7 +592,10 @@ public sealed partial class ShipyardSystem
                 escrow != null ? SecondsLeft(escrow.ExpiresAt, now) : null,
                 sellBasis,
                 taxAmount,
-                needsTaxed: needsTaxed));
+                needsTaxed: needsTaxed)
+            {
+                CharacterIndex = slot.Berth.CharacterIndex,
+            });
         }
 
         // The alerts: every offer addressed to this account, with where the ship would land if
@@ -609,7 +660,9 @@ public sealed partial class ShipyardSystem
             Captains = captainInfos,
             ImpoundedShips = impoundedInfos,
             DeedShip = BuildDeedShip(uid, targetId, rows, slots),
+            OwnBerthClasses = OwnBerthClasses(slots, character),
         };
+        component.CachedDrydockFor = (owner, character);
         CacheDrydockAccess(component, player, targetId);
         RefreshDrydockUi(uid, component, player, uiKey);
     }
@@ -1611,6 +1664,20 @@ public sealed partial class ShipyardSystem
             return false;
         }
 
+        var owner = actor.PlayerSession.UserId.UserId;
+        var character = _drydock.CharacterOf(player);
+        var caps = DrydockCaps();
+        var slots = await _drydockStore.GetBerths(owner);
+        if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
+            return false;
+
+        var hit = DrydockBerthLimits.Check(caps, OwnBerthClasses(slots, character), sizeClass);
+        if (hit != DrydockBerthLimitHit.None)
+        {
+            DenyWithReason(player, uid, component, DrydockLimitText(verb, hit, sizeClass));
+            return false;
+        }
+
         if (!_bank.TryBankWithdraw(player, price, new MarketRecord { Kind = MarketTransactionKind.DrydockBerth }))
         {
             DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-funds", ("price", BankSystemExtensions.ToSpesoString(price))));
@@ -1620,10 +1687,20 @@ public sealed partial class ShipyardSystem
         var accounts = component.TaxAccounts.Keys;
         RouteDrydockTaxToAccountsEvenly(accounts, price);
 
-        var owner = actor.PlayerSession.UserId.UserId;
         try
         {
-            await _drydockStore.AddBerth(owner, sizeClass, DrydockBerthKind.Purchased, price, owner, DrydockRoundId);
+            var (outcome, _) = await _drydockStore.TryAddBerth(owner, character, sizeClass, DrydockBerthKind.Purchased, price, owner, DrydockRoundId, caps);
+            if (outcome != DrydockBerthResult.Success)
+            {
+                if (!TerminatingOrDeleted(player))
+                {
+                    RouteDrydockTaxToAccountsEvenly(accounts, -price);
+                    _bank.TryBankDeposit(player, price, new MarketRecord { Kind = MarketTransactionKind.DrydockBerth });
+                    DenyWithReason(player, uid, component, BerthRefusalText(verb, outcome));
+                }
+
+                return false;
+            }
         }
         catch (Exception e)
         {
@@ -1658,7 +1735,7 @@ public sealed partial class ShipyardSystem
             return false;
 
         var owner = actor.PlayerSession.UserId.UserId;
-        var (outcome, berth) = await _drydockStore.TryRemoveBerth(berthId, owner, DrydockAuditAction.BerthSale, owner, DrydockRoundId);
+        var (outcome, berth) = await _drydockStore.TryRemoveBerth(berthId, owner, DrydockAuditAction.BerthSale, owner, DrydockRoundId, _drydock.CharacterOf(player));
 
         if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
             return outcome == DrydockBerthResult.Success;
@@ -1693,13 +1770,14 @@ public sealed partial class ShipyardSystem
             return false;
 
         var owner = actor.PlayerSession.UserId.UserId;
+        var character = _drydock.CharacterOf(player);
         var slots = await _drydockStore.GetBerths(owner);
 
         if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
             return false;
 
         var slot = slots.FirstOrDefault(s => s.Berth.BerthId == berthId);
-        if (slot == null)
+        if (slot == null || slot.Berth.CharacterIndex is { } berthCharacter && character is { } c && berthCharacter != c)
         {
             DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-berth-not-yours"));
             return false;
@@ -1717,6 +1795,17 @@ public sealed partial class ShipyardSystem
             return false;
         }
 
+        var caps = DrydockCaps();
+        if (slot.Berth.CharacterIndex is { } owning)
+        {
+            var hit = DrydockBerthLimits.Check(caps, OwnBerthClasses(slots, owning), next, current);
+            if (hit != DrydockBerthLimitHit.None)
+            {
+                DenyWithReason(player, uid, component, DrydockLimitText(verb, hit, next));
+                return false;
+            }
+        }
+
         var delta = Math.Max(0, DrydockBerthPrice(next) - DrydockBerthPrice(current));
         if (delta > 0 && !_bank.TryBankWithdraw(player, delta, new MarketRecord { Kind = MarketTransactionKind.DrydockBerth }))
         {
@@ -1728,7 +1817,7 @@ public sealed partial class ShipyardSystem
         if (delta > 0)
             RouteDrydockTaxToAccountsEvenly(accounts, delta);
 
-        var outcome = await _drydockStore.TryUpgradeBerth(berthId, owner, next, delta, owner, DrydockRoundId);
+        var outcome = await _drydockStore.TryUpgradeBerth(berthId, owner, next, delta, owner, DrydockRoundId, character, caps);
         return await FinishVerb(uid, component, player, uiKey, outcome == DrydockBerthResult.Success, () => BerthRefusalText(verb, outcome), onDeny: () =>
         {
             if (delta > 0)
@@ -1779,7 +1868,7 @@ public sealed partial class ShipyardSystem
         }
 
         var seconds = Math.Max(60, _configManager.GetCVar(TriadCCVars.DrydockTransferOfferSeconds));
-        var (outcome, transfer) = await _drydockStore.TryOfferTransfer(shipId, owner, recipient, TimeSpan.FromSeconds(seconds), DrydockRoundId);
+        var (outcome, transfer) = await _drydockStore.TryOfferTransfer(shipId, owner, recipient, TimeSpan.FromSeconds(seconds), DrydockRoundId, SelectedCharacter(new NetUserId(recipient)));
         return await FinishVerb(uid, component, player, uiKey, outcome == DrydockBerthResult.Success && transfer != null,
             () => BerthRefusalText(verb, outcome),
             onSuccess: () => KickDrydockRefreshForAccount(recipient));
@@ -1886,7 +1975,7 @@ public sealed partial class ShipyardSystem
             return false;
         }
 
-        var (outcome, _, acceptedName) = await _drydockStore.TryAcceptTransfer(transferId, recipient, DrydockRoundId);
+        var (outcome, _, acceptedName) = await _drydockStore.TryAcceptTransfer(transferId, recipient, DrydockRoundId, _drydock.CharacterOf(player));
 
         if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
             return outcome == DrydockBerthResult.Success;
@@ -2529,6 +2618,8 @@ public sealed partial class ShipyardSystem
             (_, DrydockBerthResult.NotFound) => "drydock-error-berth-or-ship-not-yours",
             (_, DrydockBerthResult.WrongState) => "drydock-error-berth-wrong-state",
             (_, DrydockBerthResult.Conflict) => "drydock-error-berth-conflict",
+            (_, DrydockBerthResult.BerthLimit) => "drydock-error-berth-limit",
+            (_, DrydockBerthResult.BerthClassLimit) => "drydock-error-berth-class-limit",
             _ => throw new ArgumentOutOfRangeException(nameof(result), result, null),
         };
     }
@@ -2554,7 +2645,35 @@ public sealed partial class ShipyardSystem
     {
         return outcome == DrydockBerthResult.Success
             ? DrydockError(verb, "drydock-error-exception")
-            : DrydockError(verb, DrydockBerthErrorKey(verb, outcome));
+            : DrydockError(verb, DrydockBerthErrorKey(verb, outcome), ("limit", _configManager.GetCVar(TriadCCVars.DrydockBerthLimit)));
+    }
+
+    /// <summary>The character slot the account has selected, or null if not cached.</summary>
+    private int? SelectedCharacter(NetUserId userId)
+    {
+        return _prefManager.TryGetCachedPreferences(userId, out var prefs) ? prefs.SelectedCharacterIndex : null;
+    }
+
+    /// <summary>The berth limits for player actions.</summary>
+    private DrydockBerthCaps DrydockCaps()
+    {
+        return DrydockBerthLimits.Caps(_prototypeManager, _configManager.GetCVar(TriadCCVars.DrydockBerthLimit));
+    }
+
+    /// <summary>Berth classes a character owns, as its limits count them.</summary>
+    private static List<string> OwnBerthClasses(IEnumerable<DrydockBerthSlot> slots, int? character)
+    {
+        return character is { } c
+            ? slots.Where(s => s.Berth.CharacterIndex == c).Select(s => s.Berth.MaxSizeClass).ToList()
+            : new List<string>();
+    }
+
+    /// <summary>The refusal line for a berth limit, naming the class for a class limit.</summary>
+    private string DrydockLimitText(DrydockConsoleVerb verb, DrydockBerthLimitHit hit, ShipSizeClass sizeClass)
+    {
+        return hit == DrydockBerthLimitHit.Class
+            ? DrydockError(verb, "drydock-error-berth-class-limit-named", ("class", sizeClass.ToString()), ("limit", DrydockBerthLimits.ClassLimit(_prototypeManager, sizeClass) ?? 0))
+            : DrydockError(verb, "drydock-error-berth-limit", ("limit", _configManager.GetCVar(TriadCCVars.DrydockBerthLimit)));
     }
 
     // ---------------------------------------------------------------- Helpers
@@ -2649,6 +2768,12 @@ public sealed partial class ShipyardSystem
         if (header == null)
         {
             DenyWithReason(player, uid, component, DrydockError(chatVerb, "drydock-error-ship-not-found"));
+            return null;
+        }
+
+        if (header.CharacterIndex is { } shipCharacter && _drydock.CharacterOf(player) is { } operatorCharacter && shipCharacter != operatorCharacter)
+        {
+            DenyWithReason(player, uid, component, DrydockError(chatVerb, "drydock-error-ship-other-character"));
             return null;
         }
 

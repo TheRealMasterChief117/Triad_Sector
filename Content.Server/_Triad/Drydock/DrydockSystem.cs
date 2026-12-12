@@ -350,7 +350,7 @@ public sealed partial class DrydockSystem : EntitySystem
             if (ctx.Impound == null)
             {
                 var capacity = await slice.Await(
-                    _store.CheckBerthForStore(shipId, ctx.OwnerUserId, sizeClass, ctx.BerthId));
+                    _store.CheckBerthForStore(shipId, ctx.OwnerUserId, sizeClass, ctx.BerthId, CharacterOf(ownerUid)));
 
                 if (capacity != DrydockBerthResult.Success)
                     return new DrydockStoreOutcome(BerthRefusal(capacity), null);
@@ -537,9 +537,7 @@ public sealed partial class DrydockSystem : EntitySystem
 
             // Store the character index of the currently selected character
             // We hide ships that are owned by other characters
-            int? characterIndex = null;
-            if (TryComp<ActorComponent>(ownerUid, out var actor) && _prefs.TryGetCachedPreferences(actor.PlayerSession.UserId, out var prefs))
-                characterIndex = prefs.SelectedCharacterIndex;
+            var characterIndex = CharacterOf(ownerUid);
 
             var request = new DrydockRevisionRequest
             {
@@ -838,10 +836,16 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// What the console tells the player when the drydock has nowhere to put the hull. Only the
-    /// too-small case gets its own message, because its fix is different; every other berth
-    /// outcome a store can produce means "no free berth", including losing a race for the last one.
+    /// The character slot the player is playing, which owns the berths they can use. Null with no
+    /// player.
     /// </summary>
+    public int? CharacterOf(EntityUid? player)
+    {
+        return TryComp<ActorComponent>(player, out var actor) && _prefs.TryGetCachedPreferences(actor.PlayerSession.UserId, out var prefs)
+            ? prefs.SelectedCharacterIndex
+            : null;
+    }
+
     private static DrydockStoreResult BerthRefusal(DrydockBerthResult outcome)
     {
         return outcome switch

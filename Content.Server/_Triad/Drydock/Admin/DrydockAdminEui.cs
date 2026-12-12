@@ -283,7 +283,7 @@ public sealed partial class DrydockAdminEui : BaseEui
                     if (!ShipSizeRules.TryParseClass(grant.MaxSizeClass, out var sizeClass))
                         return "Refused: not a size class.";
 
-                    var id = await _store.AddBerth(grant.OwnerUserId, sizeClass, DrydockBerthKind.Granted, 0, AdminId, RoundForAudit());
+                    var id = await _store.AddBerth(grant.OwnerUserId, sizeClass, DrydockBerthKind.Granted, 0, AdminId, RoundForAudit(), grant.CharacterIndex);
                     KickConsoles(grant.OwnerUserId);
                     return $"Granted {sizeClass} berth #{id}.";
                 });
@@ -788,7 +788,8 @@ public sealed partial class DrydockAdminEui : BaseEui
             slot.Occupant?.ShipName,
             slot.Occupant?.SizeClass,
             slot.Occupant?.State.ToString(),
-            slot.Occupant?.CharacterIndex)).ToList();
+            slot.Occupant?.CharacterIndex,
+            slot.Berth.CharacterIndex)).ToList();
     }
 
     private static DrydockAdminShipDto ToDto(DrydockShip ship, Dictionary<Guid, string> names, HashSet<Guid> live, DrydockTransfer? escrow, int? lastSalePrice)

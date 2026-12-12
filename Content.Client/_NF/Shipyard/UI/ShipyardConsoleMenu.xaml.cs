@@ -6,6 +6,7 @@ using Content.Shared._NF.Shipyard.BUI;
 using Content.Shared._NF.Shipyard.Components; // Triad: drydock tab, the deed's name length
 using Content.Shared._NF.Shipyard.Events; // Triad: drydock tab, the progress message's kind
 using Content.Shared._NF.Shipyard.Prototypes;
+using Content.Shared._Triad.CCVar; // Triad: drydock, berth limits
 using Content.Shared._Triad.Drydock; // Triad: drydock tab, the shared name-shape and split rules
 using Content.Shared._Triad.ShipSize;
 using Content.Shared._Triad.Shipyard.Save; // Triad: drydock, the listing's berth quote
@@ -14,6 +15,7 @@ using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.XAML;
+using Robust.Shared.Configuration; // Triad: drydock, berth limits
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
@@ -29,6 +31,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     [Dependency] private IPrototypeManager _protoManager = default!;
     [Dependency] private IResourceCache _resourceCache = default!; // Triad: drydock tab, the lockout's fonts and stripes
     [Dependency] private IComponentFactory _componentFactory = default!; // Triad: drydock, a listing's berth quote skips save-blacklisted hulls
+    [Dependency] private IConfigurationManager _cfg = default!; // Triad: drydock, berth limits
 
     public event Action<ButtonEventArgs>? OnSellShip;
     public event Action<ButtonEventArgs>? OnOrderApproved;
@@ -748,6 +751,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         _lastImpounded = state.Drydock.ImpoundedShips;
         _lastBalance = state.Balance;
         _offerMinutes = state.Drydock.TransferOfferMinutes;
+        _ownBerthClasses = state.Drydock.OwnBerthClasses;
         _sinceState = 0f;
         _lastElapsed = -1;
         _offerClocks.Clear();
@@ -764,6 +768,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         PopulateBuyMenu(state.Drydock.BerthPrices);
 
         BerthSummaryLabel.Text = Loc.GetString("shipyard-console-berths-free", ("free", _freeBerths.Count), ("total", state.Drydock.Berths.Count));
+        if (_cfg.GetCVar(TriadCCVars.DrydockBerthLimit) is > 0 and var berthLimit)
+            BerthSummaryLabel.Text += Loc.GetString("shipyard-console-berths-limit", ("owned", _ownBerthClasses.Count), ("limit", berthLimit));
 
         _importEnabled = state.Drydock.ImportEnabled;
         ViewImportButton.Text = Loc.GetString("shipyard-console-view-import", ("count", state.Drydock.ImportableShips.Count));
@@ -1162,10 +1168,16 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
         if (berth.UpgradePrice is { } price && berth.UpgradeClass != null)
         {
+            // Triad: a berth of this character's own is held to its limits; a shared one is not.
+            var limited = berth.CharacterIndex != null
+                && ShipSizeRules.TryParseClass(berth.UpgradeClass, out var next)
+                && ShipSizeRules.TryParseClass(berth.MaxSizeClass, out var current)
+                && BerthLimitHit(next, current) != DrydockBerthLimitHit.None;
             items.Add(new DrydockMenuButton.Item(Loc.GetString("shipyard-console-detail-upgrade-to", ("class", DrydockText.Class(berth.UpgradeClass))),
-                BankSystemExtensions.ToSpesoString(price), _validId,
+                BankSystemExtensions.ToSpesoString(price), _validId && !limited,
                 () => OnUpgradeBerth?.Invoke(berthId),
-                DividerAbove: items.Count > 0));
+                DividerAbove: items.Count > 0,
+                Tooltip: limited ? Loc.GetString("shipyard-console-berth-class-limit", ("class", DrydockText.Class(berth.UpgradeClass))) : null));
         }
 
         if (!occupied && _validId)
@@ -1227,11 +1239,42 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     /// <summary>Triad: Buy berth drops the class ladder with its prices.</summary>
     private void PopulateBuyMenu(Dictionary<string, int> prices)
     {
-        BuyBerthButton.SetItems(prices.Select(pair => new DrydockMenuButton.Item(
-            DrydockText.Class(pair.Key),
-            BankSystemExtensions.ToSpesoString(pair.Value),
-            _validId,
-            () => OnBuyBerth?.Invoke(pair.Key))));
+        BuyBerthButton.SetItems(prices.Select(pair =>
+        {
+            var hit = ShipSizeRules.TryParseClass(pair.Key, out var sizeClass) ? BerthLimitHit(sizeClass) : DrydockBerthLimitHit.None;
+            return new DrydockMenuButton.Item(
+                DrydockText.Class(pair.Key),
+                BankSystemExtensions.ToSpesoString(pair.Value),
+                _validId && hit == DrydockBerthLimitHit.None,
+                () => OnBuyBerth?.Invoke(pair.Key),
+                Tooltip: hit switch
+                {
+                    DrydockBerthLimitHit.Total => Loc.GetString("shipyard-console-berth-limit", ("limit", _cfg.GetCVar(TriadCCVars.DrydockBerthLimit))),
+                    DrydockBerthLimitHit.Class => Loc.GetString("shipyard-console-berth-class-limit", ("class", DrydockText.Class(pair.Key))),
+                    _ => null,
+                });
+        }));
+
+        // Triad: at the character's berth cap the whole button is closed, not just each class.
+        var limit = _cfg.GetCVar(TriadCCVars.DrydockBerthLimit);
+        if (limit > 0 && _ownBerthClasses.Count >= limit)
+        {
+            BuyBerthButton.Disabled = true;
+            BuyBerthButton.ToolTip = Loc.GetString("shipyard-console-berth-max", ("owned", _ownBerthClasses.Count), ("limit", limit));
+        }
+        else
+        {
+            BuyBerthButton.ToolTip = null;
+        }
+    }
+
+    // Triad: the classes of the berths the operator's character owns outright, from the last state.
+    private List<string> _ownBerthClasses = new();
+
+    private DrydockBerthLimitHit BerthLimitHit(ShipSizeClass adding, ShipSizeClass? removing = null)
+    {
+        var caps = DrydockBerthLimits.Caps(_protoManager, _cfg.GetCVar(TriadCCVars.DrydockBerthLimit));
+        return DrydockBerthLimits.Check(caps, _ownBerthClasses, adding, removing);
     }
 
     /// <summary>

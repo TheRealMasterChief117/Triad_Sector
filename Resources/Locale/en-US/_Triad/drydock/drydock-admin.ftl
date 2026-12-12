@@ -165,7 +165,7 @@ drydock-admin-berth-restore-here = Restore here
 drydock-admin-berth-move-here = Move here
 drydock-admin-berth-occupied = occupied
 drydock-admin-berth-too-small = too small
-drydock-admin-berth-other-character = Holds another character's ship.
+drydock-admin-berth-other-character = Belongs to another character, or holds their ship.
 # An empty berth that is the unberthed ship's last: where Release puts it.
 drydock-admin-berth-last = | Empty · {$ship}'s last berth
 

@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Content.Server.Database.Migrations.Postgres
 {
     /// <inheritdoc />
-    public partial class AddTriadDrydock : Migration
+    public partial class TriadDrydock : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -41,6 +41,7 @@ namespace Content.Server.Database.Migrations.Postgres
                     berth_id = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     owner_user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    character_index = table.Column<int>(type: "integer", nullable: true),
                     max_size_class = table.Column<string>(type: "text", nullable: false),
                     kind = table.Column<int>(type: "integer", nullable: false),
                     price_paid = table.Column<int>(type: "integer", nullable: false),
@@ -93,6 +94,7 @@ namespace Content.Server.Database.Migrations.Postgres
                 {
                     ship_guid = table.Column<Guid>(type: "uuid", nullable: false),
                     owner_user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    character_index = table.Column<int>(type: "integer", nullable: true),
                     ship_name = table.Column<string>(type: "text", nullable: false),
                     captain_name = table.Column<string>(type: "text", nullable: true),
                     vessel_proto = table.Column<string>(type: "text", nullable: true),
@@ -158,6 +160,8 @@ namespace Content.Server.Database.Migrations.Postgres
                     checksum = table.Column<byte[]>(type: "bytea", nullable: false),
                     size_bytes = table.Column<int>(type: "integer", nullable: false),
                     appraised_value = table.Column<int>(type: "integer", nullable: true),
+                    tax_value = table.Column<int>(type: "integer", nullable: true),
+                    blueprint_value = table.Column<int>(type: "integer", nullable: true),
                     manifest = table.Column<string>(type: "text", nullable: false)
                 },
                 constraints: table =>

@@ -1,4 +1,5 @@
 ﻿using System.Threading.Tasks;
+using System.Linq;
 using Content.Server._NF.Shipyard.Systems;
 using Content.Server.Administration.Logs;
 using Content.Server.Chat.Managers;
@@ -11,6 +12,7 @@ using Content.Shared._Triad.Drydock;
 using Content.Shared.Database;
 using Robust.Shared.Configuration;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._Triad.Drydock;
 
@@ -23,6 +25,7 @@ public sealed partial class LobbyDrydockSystem : EntitySystem
     [Dependency] private DrydockStore _drydockStore = default!;
     [Dependency] private DrydockSystem _drydock = default!;
     [Dependency] private IServerPreferencesManager _prefs = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!;
 
     private const string DeleteReason = "Deleted by player";
 
@@ -128,10 +131,18 @@ public sealed partial class LobbyDrydockSystem : EntitySystem
         if (header.State != DrydockShipState.Stored && header.State != DrydockShipState.Impounded)
             return;
 
-        var result = await _drydockStore.TryChangeLocalShipOwner(shipId, owner, ev.Character, _gameTicker.RoundIdOrNull);
+        var limit = _configManager.GetCVar(TriadCCVars.DrydockBerthLimit);
+        var caps = DrydockBerthLimits.Caps(_prototypes, limit);
+        var result = await _drydockStore.TryChangeLocalShipOwner(shipId, owner, ev.Character, _gameTicker.RoundIdOrNull, caps);
 
         if (result == DrydockBerthResult.Success)
             await ProcessBerthInfoRequest(player); // Re-send berth info data to the player
+        else if (result is DrydockBerthResult.BerthLimit or DrydockBerthResult.BerthClassLimit)
+        {
+            _chat.DispatchServerMessage(player, Loc.GetString(result == DrydockBerthResult.BerthLimit
+                ? "drydock-lobby-transfer-berth-limit"
+                : "drydock-lobby-transfer-berth-class-limit", ("limit", limit)));
+        }
     }
 
     internal async Task<(bool success, string shipName)> TryDeleteStoredShip(ICommonSession player, Guid shipId, string typedName)
@@ -210,10 +221,19 @@ public sealed partial class LobbyDrydockSystem : EntitySystem
                 null,
                 appraisal,
                 null,
-                occupant.CharacterIndex));
+                occupant.CharacterIndex)
+            {
+                CharacterIndex = slot.Berth.CharacterIndex,
+            });
         }
 
-        var response = new LobbyDrydockBerthInfoResponse(berthInfos);
+        var response = new LobbyDrydockBerthInfoResponse(berthInfos)
+        {
+            OwnBerthClasses = slots
+                .Where(s => s.Berth.CharacterIndex != null)
+                .GroupBy(s => s.Berth.CharacterIndex!.Value)
+                .ToDictionary(g => g.Key, g => g.Select(s => s.Berth.MaxSizeClass).ToList()),
+        };
         RaiseNetworkEvent(response, requester.Channel);
         return berthInfos.Count > 0;
     }

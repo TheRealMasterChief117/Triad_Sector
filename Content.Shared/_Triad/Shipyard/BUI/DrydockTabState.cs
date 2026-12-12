@@ -100,6 +100,9 @@ public sealed record DrydockTabState
     /// </summary>
     public ShipyardDeedSale DeedSale;
 
+    /// <summary>Berth classes the operator's character owns, counted by its limits.</summary>
+    public List<string> OwnBerthClasses = new();
+
     public DrydockTabState(
         bool drydockEnabled,
         List<StoredShipInfo> storedShips,

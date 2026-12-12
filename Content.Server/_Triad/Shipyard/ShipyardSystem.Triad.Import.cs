@@ -22,6 +22,7 @@ using Content.Shared._NF.Shipyard.BUI;
 using Content.Shared._NF.Shipyard.Components;
 using Content.Shared._NF.Shipyard.Events;
 using Content.Shared._Triad.CCVar;
+using Content.Shared._Triad.Drydock;
 using Content.Shared._Triad.Shipyard.Save;
 using Content.Shared._Triad.ShipSize;
 using Robust.Shared.Map.Components;
@@ -293,9 +294,25 @@ public sealed partial class ShipyardSystem
         _drydock.InitializeImportedShip(grid);
 
         var sizeClass = _drydockSizes.GetSizeClass((grid, mapGrid));
+        var character = _drydock.CharacterOf(player);
 
-        var berthId = await _drydockStore.AddBerth(
-            operatorAccount, sizeClass, DrydockBerthKind.Granted, 0, operatorAccount, DrydockRoundId);
+        // The hull brings a granted berth of its own class, unless that would break the character's
+        // berth limits; then it files into a free berth the character already has, if one fits.
+        DrydockBerthResult grant;
+        int? berthId;
+        try
+        {
+            (grant, berthId) = await _drydockStore.TryAddBerth(
+                operatorAccount, character, sizeClass, DrydockBerthKind.Granted, 0, operatorAccount, DrydockRoundId, DrydockCaps());
+        }
+        catch (Exception e)
+        {
+            _sawmill.Error($"Import of '{shipName}': the berth could not be granted: {e.Message}");
+            QueueDel(grid);
+            return Refuse(uid, component, player, DrydockError(DrydockConsoleVerb.BerthGrant, "drydock-error-berth-grant-failed"));
+        }
+
+        var granted = grant == DrydockBerthResult.Success;
 
         // A loaded file's permits have no live owner: the owner uid and mind are session-local and
         // never written, so the store's purge would take every one of them. This claims the ones
@@ -307,13 +324,22 @@ public sealed partial class ShipyardSystem
 
         if (result.Result != DrydockStoreResult.Success)
         {
-            // The store refused, so the grid is still ours to clean up and the berth was never used.
+            // The store refused, so the grid is still ours to clean up. Only a berth this import
+            // granted goes with it; a free one the character already had stays theirs.
             if (!TerminatingOrDeleted(grid))
                 QueueDel(grid);
-            await _drydockStore.TryRemoveBerth(berthId, operatorAccount, DrydockAuditAction.BerthDelete, operatorAccount, DrydockRoundId);
+            if (granted && berthId is { } grantedBerth)
+                await _drydockStore.TryRemoveBerth(grantedBerth, operatorAccount, DrydockAuditAction.BerthDelete, operatorAccount, DrydockRoundId);
 
             if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
                 return false;
+
+            // Nowhere to reuse either: the limit is the reason, not the empty garage.
+            if (!granted && result.Result is DrydockStoreResult.NoBerth or DrydockStoreResult.BerthTooSmall)
+            {
+                var hit = grant == DrydockBerthResult.BerthClassLimit ? DrydockBerthLimitHit.Class : DrydockBerthLimitHit.Total;
+                return await RefuseAsync(uid, component, player, uiKey, DrydockLimitText(DrydockConsoleVerb.BerthGrant, hit, sizeClass));
+            }
 
             // Triad: chat failure feedback. The store's own reason, not a guess: the enum names why a
             // freshly staged hull could not be filed even though its berth had already been granted.

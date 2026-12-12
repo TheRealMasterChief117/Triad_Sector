@@ -142,7 +142,8 @@ public sealed partial class DrydockShipWindow : FancyWindow, ILinkClickHandler, 
         var free = view.Berths.Count(b => b.OccupantShipGuid == null);
         BerthsCount.Text = Loc.GetString("drydock-admin-berths-count", ("free", free), ("total", view.Berths.Count));
         DrydockAdminUi.BuildBerths(BerthContainer, view.Berths, ship, null, _stripes, Act, Reason);
-        GrantBerthButton.SetItems(DrydockAdminUi.GrantItems(ship.OwnerUserId, Act));
+        var shipCharacter = ship.CharacterIndex;
+        GrantBerthButton.SetItems(DrydockAdminUi.GrantItems(ship.OwnerUserId, Act, () => shipCharacter));
         SetTab(_berthTab);
     }
 

@@ -1545,7 +1545,6 @@ public sealed partial class DrydockStore
 
     /// <summary>
     /// When the account's newest successful retrieve within the window happened, or null if none did.
-    /// A retrieve failed if the next claim row on its ship is a ClaimReleased.
     /// </summary>
     public Task<DateTime?> GetLastRetrieveAt(Guid owner, TimeSpan window, CancellationToken ct = default)
     {

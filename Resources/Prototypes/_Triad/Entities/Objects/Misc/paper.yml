@@ -34,11 +34,11 @@
     - state: folder-base
 
 - type: entity
-  parent: [PaperDyedBrown, BaseClass2AShipContrabandSilent]
+  parent: [PaperCargoInvoice, BaseClass2AShipContrabandSilent]
   id: PaperTfaTaxReport
   name: TFA tax report
   description: Uh oh.
-  #categories: [ HideSpawnMenu ]
+  categories: [ HideSpawnMenu ]
   components:
   - type: Paper
     content: tfa-paper-ship-tax-text # Default contents, will be edited.

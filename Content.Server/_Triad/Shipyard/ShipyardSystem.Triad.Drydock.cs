@@ -54,6 +54,9 @@ public sealed partial class ShipyardSystem
 
     private readonly Dictionary<Guid, int> _lastTaxedShips = new(); // Remember ships that were already taxed in the same round
 
+    /// <summary>Retrieve cooldown ends per account</summary>
+    private readonly Dictionary<Guid, (DateTime Time, int RoundId)> _retrieveCooldownEnds = new();
+
     /// <summary>The round id for audit rows, or null before the first round.</summary>
     private int? DrydockRoundId => _gameTicker.RoundIdOrNull;
 
@@ -473,8 +476,7 @@ public sealed partial class ShipyardSystem
         var offersInTask = _drydockStore.GetPendingOffersFor(owner);
         var appraisalsTask = _drydockStore.GetCurrentAppraisals(owner);
         var taxesTask = _drydockStore.GetCurrentRetrieveTaxes(owner);
-        var cooldownTask = RetrieveCooldownEnd(owner);
-        await Task.WhenAll(rowsTask, slotsTask, offersOutTask, offersInTask, appraisalsTask, taxesTask, cooldownTask);
+        await Task.WhenAll(rowsTask, slotsTask, offersOutTask, offersInTask, appraisalsTask, taxesTask);
         var rows = await rowsTask;
         var slots = await slotsTask;
         var offersOut = await offersOutTask;
@@ -648,19 +650,9 @@ public sealed partial class ShipyardSystem
             OwnBerthClasses = OwnBerthClasses(slots, character),
         };
 
-        if (await cooldownTask is { } cooldownEnd)
-            _retrieveCooldownEnds[owner] = cooldownEnd;
-        else
-            _retrieveCooldownEnds.Remove(owner);
-
         component.CachedDrydockFor = (owner, character);
         CacheDrydockAccess(component, player, targetId);
         RefreshDrydockUi(uid, component, player, uiKey);
-    }
-
-    public void RefreshSavedShipsLobbyInterface()
-    {
-
     }
 
     /// <summary>
@@ -934,38 +926,13 @@ public sealed partial class ShipyardSystem
         return (int)Math.Max(0, Math.Ceiling((expiresAt - now).TotalSeconds));
     }
 
-    /// <summary>Retrieve cooldown ends per account, as last read by a tab refresh.</summary>
-    private readonly Dictionary<Guid, DateTime> _retrieveCooldownEnds = new();
-
-    /// <summary>When the account's retrieve cooldown ends, or null if it isn't on one.</summary>
-    private async Task<DateTime?> RetrieveCooldownEnd(Guid account)
-    {
-        var cooldown = _configManager.GetCVar(TriadCCVars.DrydockRetrieveCooldownSeconds);
-        if (cooldown <= 0)
-            return null;
-
-        var window = TimeSpan.FromSeconds(cooldown);
-        if (await _drydockStore.GetLastRetrieveAt(account, window) is not { } last)
-            return null;
-
-        var end = last + window;
-        return end > DateTime.UtcNow ? end : null;
-    }
-
-    /// <summary>Seconds until the account can retrieve again, or null if it can now.</summary>
-    internal async Task<int?> RetrieveCooldownSecondsLeft(Guid account)
-    {
-        return await RetrieveCooldownEnd(account) is { } end ? SecondsLeft(end, DateTime.UtcNow) : null;
-    }
-
-    /// <summary>Seconds left from the cached end, for publishing without a database read.</summary>
     private int? CachedRetrieveCooldownSecondsLeft(Guid? account)
     {
-        if (account is not { } id || !_retrieveCooldownEnds.TryGetValue(id, out var end))
+        if (account is not { } id || !_retrieveCooldownEnds.TryGetValue(id, out var cooldowns))
             return null;
 
-        var left = SecondsLeft(end, DateTime.UtcNow);
-        return left > 0 ? left : null;
+        var left = SecondsLeft(cooldowns.Time, DateTime.UtcNow);
+        return left > 0 && cooldowns.RoundId == DrydockRoundId ? left : null;
     }
 
     private static int CooldownMinutes(int seconds)
@@ -1441,10 +1408,7 @@ public sealed partial class ShipyardSystem
         if (!TryGetOperatorAccount(player, out var operatorAccount))
             return null;
 
-        // Before the tax, so a refused retrieve never charges it.
-        var cooldownLeft = await RetrieveCooldownSecondsLeft(operatorAccount);
-        if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
-            return null;
+        var cooldownLeft = CachedRetrieveCooldownSecondsLeft(operatorAccount);
 
         if (cooldownLeft is { } secondsLeft)
         {
@@ -1481,9 +1445,7 @@ public sealed partial class ShipyardSystem
             return null;
         }
 
-        // One civilian ship out per account, the rule the purchase enforces too. The claim is taken
-        // here and held until the hull has landed carrying its ownership, so a second press at
-        // another console in between still sees a ship out.
+        // Check if the maximum ships out threshold was reached
         if (HasShipOut(operatorAccount))
         {
             DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-retrieve-ship-out"));
@@ -1590,9 +1552,20 @@ public sealed partial class ShipyardSystem
 
         RecordCaptain(shipId, player);
         PlayConfirmSound(player, uid, component);
+        BeginRetrieveCooldown(operatorAccount);
 
         await RefreshDrydockState(uid, component, player, uiKey);
         return grid;
+    }
+
+    internal void BeginRetrieveCooldown(Guid account)
+    {
+        var cooldown = _configManager.GetCVar(TriadCCVars.DrydockRetrieveCooldownSeconds);
+        if (cooldown <= 0)
+            return;
+
+        var end = DateTime.Now + TimeSpan.FromSeconds(cooldown);
+        _retrieveCooldownEnds[account] = (end, DrydockRoundId ?? 0);
     }
 
     // ---------------------------------------------------------------- Berths

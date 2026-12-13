@@ -509,10 +509,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
         ///
         /// <para>A retrieved ship's row moves to <see cref="DrydockShipState.CheckedOut"/> and
         /// nothing returns it, so the console must neither list it nor retrieve it a second time.
-        /// The inherited one-ship-per-card rule looks like it covers this and does not: a card deed
-        /// is not cleared when a grid dies, so a player who unloads cargo and lets the hull go
-        /// would otherwise retrieve the same revision again and have the cargo twice. The row state
-        /// is what actually closes that, and this test is what says so.</para>
+        /// The row state is what actually closes that, and this test is what says so.</para>
         ///
         /// <para>Deliberately asked with a <em>clean</em> card. Refusing because the card is full
         /// would pass this test while proving the wrong gate, so the deed is stripped first and the
@@ -526,7 +523,6 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             var server = pair.Server;
             var entMan = server.EntMan;
 
-            var db = server.ResolveDependency<IServerDbManager>();
             var playerMan = server.ResolveDependency<IPlayerManager>();
             var shipyard = server.System<ShipyardSystem>();
 
@@ -536,7 +532,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             // are bought, so grant one.
             await server.ResolveDependency<DrydockStore>().AddBerth(session.UserId.UserId, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
 
-            var (station, stationGrid, ship, console, consoleComp, card, operatorEnt) = await BuildConsoleAndShip(pair, session.UserId);
+            var (_, _, _, console, consoleComp, card, operatorEnt) = await BuildConsoleAndShip(pair, session.UserId);
 
             var stored = await DrydockTestHelpers.RunOnServer(pair,
                 () => shipyard.TryDrydockStore(console, consoleComp, operatorEnt, ShipyardConsoleUiKey.Shipyard));
@@ -1705,6 +1701,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             {
                 cfg.SetCVar(TriadCCVars.DrydockEnabled, true);
                 cfg.SetCVar(TriadCCVars.DrydockReadOnly, false);
+                cfg.SetCVar(TriadCCVars.DrydockRetrieveCooldownSeconds, 0);
 
                 // Slicing off, which for this cvar means no job and no queue at all rather than a
                 // job with a zero budget. These tests are about what a person at a console can and

@@ -1563,7 +1563,7 @@ public sealed partial class ShipyardSystem
         if (cooldown <= 0)
             return;
 
-        var end = DateTime.Now + TimeSpan.FromSeconds(cooldown);
+        var end = DateTime.UtcNow + TimeSpan.FromSeconds(cooldown);
         _retrieveCooldownEnds[account] = (end, DrydockRoundId ?? 0);
     }
 

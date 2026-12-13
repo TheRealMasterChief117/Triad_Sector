@@ -34,7 +34,7 @@
 
 	- First, dock at the station the console you are using is on.
 	- Ensure all crewmembers disembark from your shuttle.
-	- Pick a berth from [color=lime]Store in #N[/color], and store it. The button is greyed out for ships that are too small or too large to store.
+	- Pick a berth and press the store button. The button is greyed out for ships that are too small or too large to store.
 
 	[color=#897236][mono]──── [color=#00ccff][bold]RETRIEVING[/bold][/color] ──────────────────────────────────────[/mono][/color]
 
@@ -48,7 +48,7 @@
     - Any items not stored in containers, hazards such as puddles, and trash will be removed from your ship by technicians and sold if possible.
     - This service is provided free of charge, but 25 percent of the revenue from the sold items will be collected as tax.
 
-	[color=#897236][mono]──── [color=#ffa500][bold]WHAT'S SEIZED[/bold][/color] ───────────────────────────────[/mono][/color]
+	[color=#897236][mono]──── [color=#ffa500][bold]WHAT'S REMOVED ON STORE[/bold][/color] ───────────────────────────────[/mono][/color]
 
 	- Research points on a server reset on retrieve.
 	- Alien artifacts are known to be unstable after being activated. They will burst into artifact fragments when stored. Remove artifacts BEFORE storing your ship.

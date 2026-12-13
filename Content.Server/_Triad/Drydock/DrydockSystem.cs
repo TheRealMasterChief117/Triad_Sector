@@ -1111,7 +1111,7 @@ public sealed partial class DrydockSystem : EntitySystem
 
             var futureTaxDate = ServerDateSystem.ServerDate.AddMinutes(roundEndTime.TotalMinutes);
 
-            var dateString = futureTaxDate.ToString("MMMM dd, yyyy", CultureInfo.CurrentCulture) + roundEndTime.ToString("hh\\:mm ");
+            var dateString = futureTaxDate.ToString("MMMM dd, yyyy", CultureInfo.InvariantCulture) + " " + roundEndTime.ToString("hh\\:mm");
             subtext = Loc.GetString("tfa-paper-ship-tax-next-cycle", ("total", totalTax), ("ship", shipName), ("date", dateString));
         }
 

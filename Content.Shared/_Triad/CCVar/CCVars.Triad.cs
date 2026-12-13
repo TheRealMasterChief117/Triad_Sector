@@ -81,6 +81,12 @@ public sealed class TriadCCVars
         CVarDef.Create("triad.drydock.max_ships_out", 2, CVar.REPLICATED);
 
     /// <summary>
+    /// Seconds after a successful retrieve before the same account can retrieve again. 0 disables it.
+    /// </summary>
+    public static readonly CVarDef<int> DrydockRetrieveCooldownSeconds =
+        CVarDef.Create("triad.drydock.retrieve_cooldown_seconds", 900, CVar.SERVERONLY);
+
+    /// <summary>
     /// Most built tiles a ship can have and still be stored or imported. Impounds are exempt. 0 means no limit.
     /// </summary>
     public static readonly CVarDef<int> DrydockMaxShipTiles =

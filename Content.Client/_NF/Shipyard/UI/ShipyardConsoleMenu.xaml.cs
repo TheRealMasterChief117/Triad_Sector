@@ -357,6 +357,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             row.SetTimeLeft(seconds - elapsed);
         if (_selectedBerth is { OccupantTransferId: not null } escrow)
             DrawBerthStatus(escrow, elapsed);
+        if (_retrieveCooldownSeconds != null && !_retrieve.Active) // Triad
+            DrawRetrieveButton();
     }
 
     private List<StoredShipInfo> _lastShips = new();
@@ -689,8 +691,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         // RenameLineEdit.Editable = hasShipDeed;
         // RenameButton.Disabled = !hasShipDeed;
 
-        RetrieveButton.Disabled = _retrieve.Active || _operationRunning;
-        RetrieveButton.Text = Loc.GetString("shipyard-console-retrieve-button");
+        _retrieveCooldownSeconds = state.Drydock.RetrieveCooldownSecondsLeft; // Triad
 
         TargetIdButton.Text = state.IsTargetIdPresent
             ? Loc.GetString("id-card-console-window-eject-button")
@@ -744,6 +745,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         _ownBerthClasses = state.Drydock.OwnBerthClasses;
         _sinceState = 0f;
         _lastElapsed = -1;
+        DrawRetrieveButton(); // Triad
         _offerClocks.Clear();
         _escrowRows.Clear();
         _lastReissueShip = state.Drydock.CanReissueToCard ? state.Drydock.ShipsOut.FirstOrDefault() : null;
@@ -1059,8 +1061,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         // Shown only when it would work, so the one primary button here is always one that does.
         // A running retrieve redraws its figure on this button the next frame, if this is its ship.
         RetrieveButton.Visible = _lastCanRetrieve && berth.OccupantShipId != null && berth.OccupantState == "Stored";
-        RetrieveButton.Disabled = _retrieve.Active || _operationRunning;
-        RetrieveButton.Text = Loc.GetString("shipyard-console-retrieve-button");
+        DrawRetrieveButton(); // Triad
         _retrieve.InvalidateDrawn();
 
         // Nothing else can be done to a ship in escrow until the offer is answered, withdrawn, or
@@ -1358,7 +1359,11 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             Loc.GetString("shipyard-console-tax-confirm-button", ("fee", feeString)),
             () => TryRetrieve(shipId));
 
-        prompt.OnClose += () => RetrieveButton.Disabled = _retrieve.Active || _operationRunning;
+        prompt.OnClose += () => // Triad
+        {
+            DrawRetrieveButton();
+            _retrieve.InvalidateDrawn();
+        };
         prompt.OpenCentered();
 
         _openPrompts.Add(prompt);

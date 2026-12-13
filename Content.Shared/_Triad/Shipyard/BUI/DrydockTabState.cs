@@ -70,6 +70,9 @@ public sealed record DrydockTabState
     /// <summary>Berth classes the operator's character owns, counted by its limits.</summary>
     public List<string> OwnBerthClasses = new();
 
+    /// <summary>Seconds until the operator's account can retrieve again, or null if it can now.</summary>
+    public int? RetrieveCooldownSecondsLeft;
+
     public DrydockTabState(
         bool drydockEnabled,
         List<StoredShipInfo> storedShips,

@@ -473,7 +473,8 @@ public sealed partial class ShipyardSystem
         var offersInTask = _drydockStore.GetPendingOffersFor(owner);
         var appraisalsTask = _drydockStore.GetCurrentAppraisals(owner);
         var taxesTask = _drydockStore.GetCurrentRetrieveTaxes(owner);
-        await Task.WhenAll(rowsTask, slotsTask, offersOutTask, offersInTask, appraisalsTask, taxesTask);
+        var cooldownTask = RetrieveCooldownEnd(owner);
+        await Task.WhenAll(rowsTask, slotsTask, offersOutTask, offersInTask, appraisalsTask, taxesTask, cooldownTask);
         var rows = await rowsTask;
         var slots = await slotsTask;
         var offersOut = await offersOutTask;
@@ -646,6 +647,12 @@ public sealed partial class ShipyardSystem
             DeedShip = BuildDeedShip(uid, targetId, rows, slots),
             OwnBerthClasses = OwnBerthClasses(slots, character),
         };
+
+        if (await cooldownTask is { } cooldownEnd)
+            _retrieveCooldownEnds[owner] = cooldownEnd;
+        else
+            _retrieveCooldownEnds.Remove(owner);
+
         component.CachedDrydockFor = (owner, character);
         CacheDrydockAccess(component, player, targetId);
         RefreshDrydockUi(uid, component, player, uiKey);
@@ -927,6 +934,45 @@ public sealed partial class ShipyardSystem
         return (int)Math.Max(0, Math.Ceiling((expiresAt - now).TotalSeconds));
     }
 
+    /// <summary>Retrieve cooldown ends per account, as last read by a tab refresh.</summary>
+    private readonly Dictionary<Guid, DateTime> _retrieveCooldownEnds = new();
+
+    /// <summary>When the account's retrieve cooldown ends, or null if it isn't on one.</summary>
+    private async Task<DateTime?> RetrieveCooldownEnd(Guid account)
+    {
+        var cooldown = _configManager.GetCVar(TriadCCVars.DrydockRetrieveCooldownSeconds);
+        if (cooldown <= 0)
+            return null;
+
+        var window = TimeSpan.FromSeconds(cooldown);
+        if (await _drydockStore.GetLastRetrieveAt(account, window) is not { } last)
+            return null;
+
+        var end = last + window;
+        return end > DateTime.UtcNow ? end : null;
+    }
+
+    /// <summary>Seconds until the account can retrieve again, or null if it can now.</summary>
+    internal async Task<int?> RetrieveCooldownSecondsLeft(Guid account)
+    {
+        return await RetrieveCooldownEnd(account) is { } end ? SecondsLeft(end, DateTime.UtcNow) : null;
+    }
+
+    /// <summary>Seconds left from the cached end, for publishing without a database read.</summary>
+    private int? CachedRetrieveCooldownSecondsLeft(Guid? account)
+    {
+        if (account is not { } id || !_retrieveCooldownEnds.TryGetValue(id, out var end))
+            return null;
+
+        var left = SecondsLeft(end, DateTime.UtcNow);
+        return left > 0 ? left : null;
+    }
+
+    private static int CooldownMinutes(int seconds)
+    {
+        return Math.Max(1, (int)Math.Ceiling(seconds / 60.0));
+    }
+
     /// <summary>The ship's drydock id, or null if it was never stored.</summary>
     internal Guid? TryGetDrydockShipId(EntityUid grid)
     {
@@ -1081,6 +1127,7 @@ public sealed partial class ShipyardSystem
             ImportableShips = console.CachedImportables,
             ImportEnabled = enabled && _configManager.GetCVar(TriadCCVars.DrydockImportEnabled),
             DeedSale = DeedSaleFor(console.TargetIdSlot.ContainerSlot?.ContainedEntity, console.CachedDrydock.DeedShip),
+            RetrieveCooldownSecondsLeft = CachedRetrieveCooldownSecondsLeft(console.CachedDrydockFor?.Account),
         };
     }
 
@@ -1393,6 +1440,18 @@ public sealed partial class ShipyardSystem
 
         if (!TryGetOperatorAccount(player, out var operatorAccount))
             return null;
+
+        // Before the tax, so a refused retrieve never charges it.
+        var cooldownLeft = await RetrieveCooldownSecondsLeft(operatorAccount);
+        if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
+            return null;
+
+        if (cooldownLeft is { } secondsLeft)
+        {
+            DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-retrieve-cooldown",
+                ("minutes", CooldownMinutes(secondsLeft))));
+            return null;
+        }
 
         var taxes = await _drydockStore.GetCurrentRetrieveTaxes(operatorAccount);
 

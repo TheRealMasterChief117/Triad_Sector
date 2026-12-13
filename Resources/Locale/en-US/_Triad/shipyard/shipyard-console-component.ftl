@@ -11,6 +11,8 @@ shipyard-console-tax-rate-price-label = { TOSTRING($tax, "P0") }
 shipyard-console-tab-purchase = Purchase
 shipyard-console-tab-drydock = Drydock
 shipyard-console-retrieve-button = Retrieve
+shipyard-console-retrieve-cooldown-button = Retrieve ({$time})
+shipyard-console-retrieve-cooldown-tooltip = Your account retrieved a ship recently and must wait before retrieving another.
 
 shipyard-console-store-button = Store
 shipyard-console-clean-button = Clean & store

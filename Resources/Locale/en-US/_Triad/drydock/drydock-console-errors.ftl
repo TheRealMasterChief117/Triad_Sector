@@ -89,6 +89,10 @@ drydock-error-store-too-large = Error: The hull is over the drydock limit of {$m
 ## Retrieve
 
 drydock-error-retrieve-ship-out = Error: A ship is already underway.
+drydock-error-retrieve-cooldown = Error: Another ship can be retrieved in {$minutes} {$minutes ->
+    [one] minute
+    *[other] minutes
+}.
 drydock-error-retrieve-disabled = Error: The drydock is not accepting ship retrievals at the moment.
 drydock-error-retrieve-no-dock-grid = Error: No hull detected.
 drydock-error-retrieve-no-staging-map = No staging map was available to load the ship onto.

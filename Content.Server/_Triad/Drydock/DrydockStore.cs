@@ -1544,6 +1544,49 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
+    /// When the account's newest successful retrieve within the window happened, or null if none did.
+    /// A retrieve failed if the next claim row on its ship is a ClaimReleased.
+    /// </summary>
+    public Task<DateTime?> GetLastRetrieveAt(Guid owner, TimeSpan window, CancellationToken ct = default)
+    {
+        var since = DateTime.UtcNow - window;
+
+        return _db.RunTriadDbCommand<DateTime?>(async (db, token) =>
+        {
+            var mine = await db.DrydockAudit.AsNoTracking()
+                .Where(a => a.ActorUserId == owner
+                    && a.Action == DrydockAuditAction.Retrieve
+                    && a.ShipGuid != null
+                    && a.CreatedAt >= since)
+                .Select(a => new { Ship = a.ShipGuid!.Value, a.CreatedAt })
+                .ToListAsync(token);
+
+            if (mine.Count == 0)
+                return null;
+
+            var ships = mine.Select(r => r.Ship).Distinct().ToList();
+            var claims = await db.DrydockAudit.AsNoTracking()
+                .Where(a => a.ShipGuid != null
+                    && ships.Contains(a.ShipGuid.Value)
+                    && a.CreatedAt >= since
+                    && (a.Action == DrydockAuditAction.Retrieve || a.Action == DrydockAuditAction.ClaimReleased))
+                .OrderBy(a => a.CreatedAt)
+                .ThenBy(a => a.Id)
+                .Select(a => new { Ship = a.ShipGuid!.Value, a.Action, a.CreatedAt })
+                .ToListAsync(token);
+
+            foreach (var retrieve in mine.OrderByDescending(r => r.CreatedAt))
+            {
+                var next = claims.FirstOrDefault(c => c.Ship == retrieve.Ship && c.CreatedAt > retrieve.CreatedAt);
+                if (next?.Action != DrydockAuditAction.ClaimReleased)
+                    return retrieve.CreatedAt;
+            }
+
+            return null;
+        }, ct);
+    }
+
+    /// <summary>
     /// Accepts an offer: owner, character and berth change in one transaction. The berth is picked
     /// now; if none fits, the offer stays open. Races with decline, cancel or expiry resolve
     /// cleanly.

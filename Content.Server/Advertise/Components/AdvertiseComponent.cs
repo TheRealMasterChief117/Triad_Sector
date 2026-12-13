@@ -42,10 +42,7 @@ public sealed partial class AdvertiseComponent : Component
     /// <summary>
     /// The next time an advertisement will be said.
     /// </summary>
-    // Triad - TimeOffsetSerializer: a game time written raw arrives in the next round as a deadline
-    // hours ahead of the new clock, so every vending machine on a ship retrieved from the drydock
-    // went silent for as long as the previous server had been up. Same fault as the magnets.
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer))]
+    [ViewVariables]
     [Access(typeof(AdvertiseSystem))] // Mono - you really don't want to change this outside of AdvertiseSystem
     public TimeSpan NextAdvertisementTime { get; set; } = TimeSpan.Zero;
 

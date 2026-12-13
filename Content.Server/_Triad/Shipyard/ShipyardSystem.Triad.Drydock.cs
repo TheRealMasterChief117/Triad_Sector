@@ -1409,7 +1409,6 @@ public sealed partial class ShipyardSystem
             return null;
 
         var cooldownLeft = CachedRetrieveCooldownSecondsLeft(operatorAccount);
-
         if (cooldownLeft is { } secondsLeft)
         {
             DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-retrieve-cooldown",

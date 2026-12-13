@@ -13,21 +13,29 @@ public sealed partial class ShipSizeSystem : EntitySystem
 {
     [Dependency] private SharedMapSystem _map = default!;
 
+    /// <summary>List of ship class size</summary>
+    public static readonly IReadOnlyList<(ShipSizeClass Class, int MaxTiles)> ClassMaxTiles = new[]
+    {
+        (ShipSizeClass.Cutter, 96),
+        (ShipSizeClass.Corvette, 192),
+        (ShipSizeClass.Frigate, 384),
+        (ShipSizeClass.Cruiser, 768),
+        (ShipSizeClass.Capital, 1536),
+    };
+
     /// <summary>
     /// Maps a built tile count to its <see cref="ShipSizeClass"/>.
     /// Breakpoints are inclusive on the upper bound; 0 tiles maps to <see cref="ShipSizeClass.Cutter"/>.
     /// </summary>
     public static ShipSizeClass ClassFromTileCount(int tiles)
     {
-        return tiles switch
+        foreach (var (sizeClass, maxTiles) in ClassMaxTiles)
         {
-            <= 96 => ShipSizeClass.Cutter,
-            <= 192 => ShipSizeClass.Corvette,
-            <= 384 => ShipSizeClass.Frigate,
-            <= 768 => ShipSizeClass.Cruiser,
-            <= 1536 => ShipSizeClass.Capital,
-            _ => ShipSizeClass.SuperCapital,
-        };
+            if (tiles <= maxTiles)
+                return sizeClass;
+        }
+
+        return ShipSizeClass.SuperCapital;
     }
 
     /// <summary>

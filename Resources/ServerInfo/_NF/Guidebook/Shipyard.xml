@@ -1,4 +1,3 @@
-<!-- Triad: rewritten -->
 <Document>
 	# Shipyard
 
@@ -8,19 +7,10 @@
 				<GuideEntityEmbed Entity="ComputerShipyard" Caption=""/>
 			</Box>
 		</ColorBox>
-
-		<Box Orientation="Vertical" HorizontalAlignment="Left">
-			[mono][color=#897236]PURCHASE   [/color]  any shipyard console, ID card in hand[/mono]
-
-			[mono][color=#897236]BERTH      [/color]  included with every hull[/mono]
-
-			[mono][color=#897236]DEED       [/color]  on your ID card, reissued if lost[/mono]
-
-			[mono][color=#897236]UNDERWAY   [/color]  one civilian ship at a time[/mono]
-		</Box>
 	</Box>
 
-	The shipyard console is where you buy a ship and move its deed onto a new card if you lose the old one. Storing a ship you already own, and getting it back, live on the [textlink="Drydock" link="Drydock"] page.
+	The shipyard console is where you buy ships, sell ships, and transfer ship deeds onto your ID card.
+    For storing ships, see the [textlink="Drydock" link="Drydock"] page.
 
 	[color=#897236][mono]──── [color=cyan][bold]BUYING[/bold][/color] ──────────────────────────────────────────[/mono][/color]
 
@@ -30,15 +20,16 @@
 		<GuideEntityEmbed Entity="ComputerShipyard"/>
 	</Box>
 
-	- Insert an ID card into a shipyard console and pick a hull from the list.
-	- The listed price includes a [color=#a4885c][bold]berth[/bold][/color] of that hull's class, and the berth is created with the purchase.
-	- A voucher ship is different: it carries no berth and cannot be stored.
+	- Insert an ID card into a shipyard console and pick a shuttle from the list.
+	- The listed price includes a [color=#a4885c][bold]berth[/bold][/color] of that hull's class, and the berth is created with the purchase. Berths are used for ship storage.
+	- Voucher ships are not able to be stored in the drydock.
 
 	[color=#897236][mono]──── [color=lime][bold]YOUR SHIP[/bold][/color] ───────────────────────────────────────[/mono][/color]
 
-	- Your deed lives on the ID card, not on the ship. Lose the card, insert a new one, and press [color=lime]Transfer deed[/color] on the Drydock tab to move the deed across. It comes off every other card the moment it lands on the new one.
-	- Crew board through helm guest access rather than a copied deed.
-	- You may have one civilian ship underway at a time. Buying another, or retrieving one, refuses while it is out.
+	- Your deed is on your ID card. You can transfer deeds onto a new card by inserting the new one and pressing [color=lime]Transfer deed[/color] on the Drydock tab to transfer the deed across to the new card.
+	- You can grant guest access to crewmembers by having them swipe their ID on the ship's shuttle console. Make sure the shuttle console is unlocked!
+	- A single bank account can only have two ships active in space at a time, per TFA traffic code.
+    - You can see extra information about your ship with the [bold]Shuttle Statistics[/bold] PDA application.
 
 	[color=#897236][mono]──── [color=#ffdd33][bold]PROVISIONS[/bold][/color] ──────────────────────────────────────[/mono][/color]
 
@@ -46,8 +37,9 @@
 		<GuideEntityEmbed Entity="LockerCaptain"/>
 		<GuideEntityEmbed Entity="SuitStorageBase"/>
 		<GuideEntityEmbed Entity="LockerParamedic"/>
+        <GuideEntityEmbed Entity="LockerChiefEngineer"/>
 	</Box>
 
-	Ships come equipped with the tools and supplies for one or more tasks in the Triad Sector: mining, research, medical, food service. Larger ones work best with a crew, so bring one aboard rather than flying alone.
+	Ships come equipped with the tools and supplies for one or more tasks in the Triad Sector: mining, research, medical, food service. Larger ones work best with a crew. Buy the ship that best suits your needs.
 
 </Document>

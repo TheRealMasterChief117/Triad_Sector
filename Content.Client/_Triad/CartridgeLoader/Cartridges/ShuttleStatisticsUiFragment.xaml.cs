@@ -64,11 +64,11 @@ public sealed partial class ShuttleStatisticsUiFragment : BoxContainer
 
         var body = new BoxContainer
         {
-            Orientation = BoxContainer.LayoutOrientation.Vertical,
+            Orientation = LayoutOrientation.Vertical,
             Margin = new Thickness(6),
         };
 
-        var title = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal };
+        var title = new BoxContainer { Orientation = LayoutOrientation.Horizontal };
         title.AddChild(new Label { Text = ship.Name, HorizontalExpand = true, ClipText = true });
         title.AddChild(new Label { Text = DrydockText.Class(ship.SizeClass), FontColorOverride = DrydockText.Incoming });
         body.AddChild(title);
@@ -156,12 +156,12 @@ public sealed partial class ShuttleStatisticsUiFragment : BoxContainer
         {
             var row = new BoxContainer
             {
-                Orientation = BoxContainer.LayoutOrientation.Horizontal,
+                Orientation = LayoutOrientation.Horizontal,
                 HorizontalExpand = true,
                 Margin = new Thickness(4),
             };
             row.AddChild(new Label { Text = ship.Name, HorizontalExpand = true, ClipText = true });
-            row.AddChild(new Label { Text = DrydockText.Class(ship.SizeClass), SetWidth = 100, ClipText = true });
+            row.AddChild(new Label { Text = DrydockText.Class(ship.SizeClass, 9), SetWidth = 100, ClipText = true });
 
             var (statusKey, statusColor) = ship switch
             {
@@ -226,7 +226,7 @@ public sealed partial class ShuttleStatisticsUiFragment : BoxContainer
 
         var body = new BoxContainer
         {
-            Orientation = BoxContainer.LayoutOrientation.Vertical,
+            Orientation = LayoutOrientation.Vertical,
             Margin = new Thickness(4),
         };
         body.AddChild(new Label { Text = DrydockText.Class(sizeClass.ToString()), ClipText = true });

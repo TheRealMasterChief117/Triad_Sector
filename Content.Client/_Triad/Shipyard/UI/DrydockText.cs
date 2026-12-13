@@ -58,10 +58,10 @@ internal static class DrydockText
 
     /// <summary>
     /// A size class as a label: the stored text with a space before each inner capital, so the
-    /// enum's SuperCapital reads as Super Capital. Anything unparseable is shown as it came, since a
-    /// row filed by an older build can name a class this build does not have.
+    /// enum's SuperCapital reads as Super Capital. Anything unparseable is shown as it came.
+    /// Optionally, the characterLimit parameter can be defined. This truncates the text to match the limit.
     /// </summary>
-    public static string Class(string? sizeClass)
+    public static string Class(string? sizeClass, int? characterLimit = null)
     {
         if (string.IsNullOrEmpty(sizeClass))
             return "?";
@@ -75,7 +75,12 @@ internal static class DrydockText
             sb.Append(c);
         }
 
-        return sb.ToString();
+        var finalString = sb.ToString();
+
+        if (finalString.Length > characterLimit)
+            finalString = finalString.Remove(characterLimit.Value + 1);
+
+        return finalString;
     }
 
     /// <summary>Appends text in the bold face at the size in force.</summary>

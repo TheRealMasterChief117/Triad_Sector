@@ -87,12 +87,12 @@ public sealed class TriadCCVars
         CVarDef.Create("triad.drydock.retrieve_cooldown_seconds", 900, CVar.SERVERONLY);
 
     /// <summary>
-    /// Most built tiles a ship can have and still be stored or imported. Impounds are exempt. 0 means no limit.
+    /// Most built tiles a ship can have and still be stored or imported. 0 means no limit.
     /// </summary>
     public static readonly CVarDef<int> DrydockMaxShipTiles =
         CVarDef.Create("triad.drydock.max_ship_tiles", 2400, CVar.SERVERONLY);
 
-    /// <summary>Lets imports skip max_ship_tiles. Storing is still capped.</summary>
+    /// <summary>Lets imports skip max_ship_tiles. Storing is still capped. This should only be used during legacy importing periods.</summary>
     public static readonly CVarDef<bool> DrydockIgnorePassMaxLimit =
         CVarDef.Create("triad.drydock.ignore_pass_max_limit", false, CVar.SERVERONLY);
 

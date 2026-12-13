@@ -30,7 +30,7 @@ public sealed class DrydockImpoundDialog : DefaultWindow
     private readonly LineEdit _reason;
     private readonly CheckBox _redeemable;
 
-    private const int MaxFeeLength = 10;
+    private const int MaxFeeLength = 9;
 
     public DrydockImpoundDialog(DrydockAdminShipDto ship, Action<int, bool, string?> onConfirm)
     {

@@ -12,6 +12,7 @@
       enum.ShipyardConsoleUiKey.Custom:
         type: ShipyardConsoleBoundUserInterface
   - type: ShipyardListing
+  - type: DrydockCarrierConsole # Triad
 
 # The empty console
 - type: entity

@@ -39,6 +39,9 @@ shipyard-console-reissue-tooltip = Moves this ship's deed to the inserted card a
 
 shipyard-console-store-not-docked = Ship must be docked to this station first before storing.
 shipyard-console-store-not-docked-note = Not docked at this station.
+shipyard-console-carrier-banner = Carrier drydock: stores and retrieves {$max}-class hulls only. Everything else is done at a station.
+shipyard-console-carrier-host-note = This ship is too small to run a drydock: it needs a {$min}-class hull.
+shipyard-console-carrier-too-large-note = A carrier drydock only takes {$max}-class hulls.
 
 shipyard-console-deed-ship = · {$class}
 shipyard-console-deed-ship-new = · {$class} · never stored
@@ -173,6 +176,7 @@ shipyard-console-import-error-in-progress = Import failed: Another import is alr
 shipyard-console-import-error-disabled = Import failed: Legacy ship imports are disabled on this server.
 shipyard-console-import-error-no-account = Import failed: No player account found for this character.
 shipyard-console-import-error-barred = Import failed: This role cannot import ships.
+shipyard-console-import-error-carrier = Import failed: Imports are done at a station, not a carrier.
 shipyard-console-import-error-stale-offer = Import failed: That file is not on the current import list.
 shipyard-console-import-error-no-character = Import failed: No character found for this session.
 shipyard-console-import-error-no-session = Import failed: No active connection found for this character.

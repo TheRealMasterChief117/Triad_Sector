@@ -458,6 +458,7 @@ public sealed partial class ShipyardSystem
                 Captains = new(),
                 ImpoundedShips = new(),
                 OwnBerthClasses = new(),
+                CarrierShips = new(),
             };
             component.CachedDrydockFor = null;
             CacheDrydockAccess(component, player, null);
@@ -648,6 +649,9 @@ public sealed partial class ShipyardSystem
             ImpoundedShips = impoundedInfos,
             DeedShip = BuildDeedShip(uid, targetId, rows, slots),
             OwnBerthClasses = OwnBerthClasses(slots, character),
+            CarrierShips = CarrierRulesFor(uid) is { } carrierRules
+                ? rows.Where(r => CarrierTakes(carrierRules, CarrierStoredClass(r.SizeClass, r.VesselProto))).Select(r => r.ShipGuid).ToList()
+                : new(),
         };
 
         component.CachedDrydockFor = (owner, character);
@@ -793,6 +797,106 @@ public sealed partial class ShipyardSystem
         }
     }
 
+    internal readonly record struct CarrierRules(ShipSizeClass MaxShip, ShipSizeClass MinHost, bool HostTooSmall);
+
+    /// <summary>Carrier rules for a console on a ship or a carrier console; null at a station.</summary>
+    internal CarrierRules? CarrierRulesFor(EntityUid console)
+    {
+        var carrier = CompOrNull<DrydockCarrierConsoleComponent>(console);
+        var host = Transform(console).GridUid;
+        if (carrier == null && (host == null || !IsShipGrid(host.Value)))
+            return null;
+
+        var maxShip = carrier?.MaxShipClass ?? ShipSizeClass.Cutter;
+        var minHost = carrier?.MinHostClass ?? ShipSizeClass.Cruiser;
+
+        // A host is a Cruiser by its tiles or by its catalogue entry.
+        var tooSmall = host is not { } grid
+            || CarrierHullClass(grid) is not { } hostClass
+            || hostClass < minHost;
+
+        return new CarrierRules(maxShip, minHost, tooSmall);
+    }
+
+    /// <summary>A live hull's class: the bigger of its tile class and its catalogue class.</summary>
+    internal ShipSizeClass? CarrierHullClass(EntityUid grid)
+    {
+        return GridClass(grid) is { } tiles ? Larger(tiles, CataloguedClass(GridVesselId(grid))) : null;
+    }
+
+    /// <summary>A stored ship's class: the bigger of its recorded class and its catalogue class.</summary>
+    internal ShipSizeClass? CarrierStoredClass(string? sizeClass, string? vesselProto)
+    {
+        return ShipSizeRules.TryParseClass(sizeClass, out var recorded) ? Larger(recorded, CataloguedClass(vesselProto)) : null;
+    }
+
+    private ShipSizeClass? GridClass(EntityUid grid)
+    {
+        return TryComp<MapGridComponent>(grid, out var map) ? _drydockSizes.GetSizeClass((grid, map)) : null;
+    }
+
+    private string? GridVesselId(EntityUid grid)
+    {
+        return TryComp<VesselComponent>(grid, out var vessel) ? vessel.VesselId.Id : null;
+    }
+
+    /// <summary>The vessel's class from drydockVesselClass, or null.</summary>
+    private ShipSizeClass? CataloguedClass(string? vesselId)
+    {
+        return !string.IsNullOrEmpty(vesselId) && DrydockVesselBerths.TryGetClass(_prototypeManager, vesselId, out var sizeClass)
+            ? sizeClass
+            : null;
+    }
+
+    private static ShipSizeClass Larger(ShipSizeClass a, ShipSizeClass? b)
+    {
+        return b is { } other && other > a ? other : a;
+    }
+
+    private static bool CarrierTakes(CarrierRules rules, ShipSizeClass? hullClass)
+    {
+        return !rules.HostTooSmall && hullClass is { } hull && hull <= rules.MaxShip;
+    }
+
+    /// <summary>Whether the grid is a player ship rather than a station.</summary>
+    private bool IsShipGrid(EntityUid grid)
+    {
+        return HasComp<ShuttleDeedComponent>(grid)
+            || HasComp<ShipOwnershipComponent>(grid)
+            || HasComp<VesselComponent>(grid);
+    }
+
+    /// <summary>Refuses a store or retrieve the carrier can't take.</summary>
+    private bool RefuseAtCarrier(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, DrydockConsoleVerb verb, ShipSizeClass? hullClass)
+    {
+        if (CarrierRulesFor(uid) is not { } rules)
+            return false;
+
+        if (rules.HostTooSmall)
+        {
+            DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-carrier-host-too-small", ("min", rules.MinHost.ToString())));
+            return true;
+        }
+
+        if (!CarrierTakes(rules, hullClass))
+        {
+            DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-carrier-hull-too-large", ("max", rules.MaxShip.ToString())));
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Refuses anything but store and retrieve at a carrier.</summary>
+    private bool RefuseCarrierBusiness(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, DrydockConsoleVerb chatVerb)
+    {
+        if (CarrierRulesFor(uid) == null)
+            return false;
+
+        DenyWithReason(player, uid, component, DrydockError(chatVerb, "drydock-error-carrier-station-only"));
+        return true;
+    }
+
     /// <summary>Refuses drydock actions from barred operators such as faction crews.</summary>
     private bool RefuseBarredOperator(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, DrydockConsoleVerb chatVerb)
     {
@@ -810,6 +914,9 @@ public sealed partial class ShipyardSystem
     internal async Task<bool> TryReissueDeed(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, NetEntity shipNet, ShipyardConsoleUiKey uiKey)
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.ReissueDeed;
+
+        if (RefuseCarrierBusiness(uid, component, player, verb))
+            return false;
 
         if (RefuseBarredOperator(uid, component, player, verb))
             return false;
@@ -1085,14 +1192,24 @@ public sealed partial class ShipyardSystem
         if (!TryComp<ShipyardConsoleComponent>(uid, out var console))
             return DrydockTabState.Empty with { DrydockEnabled = enabled, BerthPrices = prices, TransferOfferMinutes = offerMinutes };
 
+        var carrier = CarrierRulesFor(uid);
+
         return console.CachedDrydock with
         {
+            CarrierDrydock = carrier != null,
+            CarrierMaxClass = carrier?.MaxShip.ToString(),
+            CarrierMinHostClass = carrier?.MinHost.ToString(),
+            CarrierHostTooSmall = carrier?.HostTooSmall ?? false,
+            CarrierTakesDeedShip = carrier is { } rules
+                && TryComp<ShuttleDeedComponent>(console.TargetIdSlot.ContainerSlot?.ContainedEntity, out var carrierDeed)
+                && carrierDeed.ShuttleUid is { Valid: true } deedShuttle
+                && CarrierTakes(rules, CarrierHullClass(deedShuttle)),
             DrydockEnabled = enabled,
             BerthPrices = prices,
             DeedOwnerUserId = DeedOwnerAccount(console),
             TransferOfferMinutes = offerMinutes,
             ImportableShips = console.CachedImportables,
-            ImportEnabled = enabled && _configManager.GetCVar(TriadCCVars.DrydockImportEnabled),
+            ImportEnabled = enabled && carrier == null && _configManager.GetCVar(TriadCCVars.DrydockImportEnabled),
             DeedSale = DeedSaleFor(console.TargetIdSlot.ContainerSlot?.ContainedEntity, console.CachedDrydock.DeedShip),
             RetrieveCooldownSecondsLeft = CachedRetrieveCooldownSecondsLeft(console.CachedDrydockFor?.Account),
         };
@@ -1324,6 +1441,9 @@ public sealed partial class ShipyardSystem
             return null;
         }
 
+        if (RefuseAtCarrier(uid, component, player, verb, CarrierHullClass(shuttleUid)))
+            return null;
+
         // This is the only layer that holds the console, the operator and the interface key at
         // once, so the pipeline is handed a delegate rather than being told about any of them. The
         // station goes with it because the store now moves the hull onto a private map before it
@@ -1384,6 +1504,17 @@ public sealed partial class ShipyardSystem
         {
             DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-no-card"));
             return null;
+        }
+
+        // Before the tax, so a refused carrier retrieve costs nothing.
+        if (CarrierRulesFor(uid) != null)
+        {
+            var carried = await _drydockStore.GetShipHeader(shipId);
+            if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
+                return null;
+
+            if (RefuseAtCarrier(uid, component, player, verb, CarrierStoredClass(carried?.SizeClass, carried?.VesselProto)))
+                return null;
         }
 
         // One ship per card is card capacity, not duplicate prevention: the row state is what stops
@@ -1577,6 +1708,9 @@ public sealed partial class ShipyardSystem
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.BuyBerth;
 
+        if (RefuseCarrierBusiness(uid, component, player, verb))
+            return false;
+
         if (RefuseBarredOperator(uid, component, player, verb))
             return false;
 
@@ -1660,6 +1794,9 @@ public sealed partial class ShipyardSystem
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.SellBerth;
 
+        if (RefuseCarrierBusiness(uid, component, player, verb))
+            return false;
+
         if (RefuseBarredOperator(uid, component, player, verb))
             return false;
 
@@ -1694,6 +1831,9 @@ public sealed partial class ShipyardSystem
     internal async Task<bool> TryUpgradeBerth(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, int berthId, ShipyardConsoleUiKey uiKey)
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.UpgradeBerth;
+
+        if (RefuseCarrierBusiness(uid, component, player, verb))
+            return false;
 
         if (RefuseBarredOperator(uid, component, player, verb))
             return false;
@@ -1770,6 +1910,9 @@ public sealed partial class ShipyardSystem
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.OfferTransfer;
 
+        if (RefuseCarrierBusiness(uid, component, player, verb))
+            return false;
+
         if (RefuseBarredOperator(uid, component, player, verb))
             return false;
 
@@ -1823,6 +1966,9 @@ public sealed partial class ShipyardSystem
             ? DrydockConsoleVerb.CancelTransfer
             : DrydockConsoleVerb.DeclineTransfer;
 
+        if (RefuseCarrierBusiness(uid, component, player, chatVerb))
+            return false;
+
         if (RefuseBarredOperator(uid, component, player, chatVerb))
             return false;
 
@@ -1867,6 +2013,9 @@ public sealed partial class ShipyardSystem
     internal async Task<bool> TryAcceptTransfer(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, long transferId, ShipyardConsoleUiKey uiKey)
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.AcceptTransfer;
+
+        if (RefuseCarrierBusiness(uid, component, player, verb))
+            return false;
 
         if (RefuseBarredOperator(uid, component, player, verb))
             return false;
@@ -2090,6 +2239,9 @@ public sealed partial class ShipyardSystem
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.Sell;
 
+        if (RefuseCarrierBusiness(uid, component, player, verb))
+            return (false, 0, false);
+
         if (RefuseBarredOperator(uid, component, player, verb))
             return (false, 0, false);
 
@@ -2198,6 +2350,9 @@ public sealed partial class ShipyardSystem
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.Rename;
 
+        if (RefuseCarrierBusiness(uid, component, player, verb))
+            return false;
+
         if (RefuseBarredOperator(uid, component, player, verb))
             return false;
 
@@ -2226,6 +2381,9 @@ public sealed partial class ShipyardSystem
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.Move;
 
+        if (RefuseCarrierBusiness(uid, component, player, verb))
+            return false;
+
         if (RefuseBarredOperator(uid, component, player, verb))
             return false;
 
@@ -2248,6 +2406,9 @@ public sealed partial class ShipyardSystem
     internal async Task<bool> TryRedeemImpound(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, Guid shipId, int berthId, ShipyardConsoleUiKey uiKey)
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.Reclaim;
+
+        if (RefuseCarrierBusiness(uid, component, player, verb))
+            return false;
 
         if (RefuseBarredOperator(uid, component, player, verb))
             return false;
@@ -2320,6 +2481,9 @@ public sealed partial class ShipyardSystem
     internal async Task<bool> TryAbandonShip(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, Guid shipId, string typedName, ShipyardConsoleUiKey uiKey)
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.Abandon;
+
+        if (RefuseCarrierBusiness(uid, component, player, verb))
+            return false;
 
         if (RefuseBarredOperator(uid, component, player, verb))
             return false;

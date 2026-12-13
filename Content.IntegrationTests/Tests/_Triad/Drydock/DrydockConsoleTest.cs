@@ -26,6 +26,7 @@ using Content.Shared._NF.Shipyard.BUI;
 using Content.Shared._NF.Shipyard.Components;
 using Content.Shared._NF.Shipyard.Prototypes;
 using Content.Shared._Triad.CCVar;
+using Content.Shared._Triad.Drydock;
 using Content.Shared._Triad.Shipyard.Save;
 using Content.Shared._Triad.ShipSize;
 using Content.Shared.Containers.ItemSlots;
@@ -36,6 +37,7 @@ using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Log;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -1660,6 +1662,228 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
                 "The same hull stores again once the first store is over; an InProgress here would mean the sentinel was never removed.");
 
             await pair.CleanReturnAsync();
+        }
+
+        /// <summary>A carrier on a Cruiser stores and retrieves a Cutter, but refuses berth and stored-ship actions.</summary>
+        [Test]
+        public async Task ACarrierDrydockStoresAndRetrievesACutter()
+        {
+            await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+            using var dockLog = ExpectDockJointLog(pair);
+            var server = pair.Server;
+            var entMan = server.EntMan;
+
+            var playerMan = server.ResolveDependency<IPlayerManager>();
+            var cfg = server.ResolveDependency<IConfigurationManager>();
+            var shipyard = server.System<ShipyardSystem>();
+
+            var session = playerMan.Sessions.First();
+            var (_, stationGrid, ship, console, consoleComp, card, operatorEnt) = await BuildConsoleAndShip(pair, session.UserId);
+
+            await server.WaitPost(() =>
+            {
+                cfg.SetCVar(TriadCCVars.DrydockRetrieveCooldownSeconds, 0);
+                entMan.EnsureComponent<DrydockCarrierConsoleComponent>(console);
+                FillTiles(entMan, server.System<SharedMapSystem>(), stationGrid, -25, -20, 25, 20);
+            });
+            await pair.RunTicksSync(5);
+
+            await server.WaitAssertion(() =>
+            {
+                var tab = shipyard.BuildDrydockState(console);
+                Assert.That(tab.CarrierDrydock, Is.True);
+                Assert.That(tab.CarrierHostTooSmall, Is.False, "500 tiles is a Cruiser-class host.");
+                Assert.That(tab.CarrierMaxClass, Is.EqualTo(nameof(ShipSizeClass.Cutter)));
+                Assert.That(tab.ImportEnabled, Is.False);
+            });
+
+            var bought = await DrydockTestHelpers.RunOnServer(pair,
+                () => shipyard.TryBuyBerth(console, consoleComp, operatorEnt, nameof(ShipSizeClass.Cutter), ShipyardConsoleUiKey.Shipyard));
+            Assert.That(bought, Is.False, "Berths are bought at a station.");
+
+            var stored = await DrydockTestHelpers.RunOnServer(pair,
+                () => shipyard.TryDrydockStore(console, consoleComp, operatorEnt, ShipyardConsoleUiKey.Shipyard));
+            Assert.That(stored?.Result, Is.EqualTo(DrydockStoreResult.Success), "A docked Cutter stores at its carrier.");
+            await pair.RunTicksSync(5);
+
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(entMan.Deleted(ship), Is.True);
+                Assert.That(entMan.HasComponent<ShuttleDeedComponent>(card), Is.False);
+            });
+
+            var shipId = stored!.Value.ShipId!.Value;
+            var renamed = await DrydockTestHelpers.RunOnServer(pair,
+                () => shipyard.TryRenameStoredShip(console, consoleComp, operatorEnt, shipId, "Falcon", ShipyardConsoleUiKey.Shipyard));
+            Assert.That(renamed, Is.False, "Stored-ship business is done at a station.");
+
+            var retrieved = await DrydockTestHelpers.RunOnServer(pair,
+                () => shipyard.TryDrydockRetrieve(console, consoleComp, operatorEnt, shipId, ShipyardConsoleUiKey.Shipyard));
+            Assert.That(retrieved, Is.Not.Null, "A carrier brings its Cutter back out.");
+            await pair.RunTicksSync(5);
+
+            await server.WaitAssertion(() =>
+                Assert.That(entMan.HasComponent<ShuttleDeedComponent>(card), Is.True, "The retrieved Cutter's deed is on the card."));
+
+            await pair.CleanReturnAsync();
+        }
+
+        /// <summary>A carrier refuses everything when its ship is too small, and anything bigger than a Cutter.</summary>
+        [Test]
+        public async Task ACarrierDrydockRefusesABigHullOrASmallCarrier()
+        {
+            await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+            var server = pair.Server;
+            var entMan = server.EntMan;
+
+            var playerMan = server.ResolveDependency<IPlayerManager>();
+            var cfg = server.ResolveDependency<IConfigurationManager>();
+            var shipyard = server.System<ShipyardSystem>();
+
+            var session = playerMan.Sessions.First();
+            var (_, stationGrid, ship, console, consoleComp, card, operatorEnt) = await BuildConsoleAndShip(pair, session.UserId);
+
+            await server.WaitPost(() =>
+            {
+                cfg.SetCVar(TriadCCVars.DrydockRetrieveCooldownSeconds, 0);
+                entMan.EnsureComponent<DrydockCarrierConsoleComponent>(console);
+            });
+            await pair.RunTicksSync(5);
+
+            await server.WaitAssertion(() =>
+                Assert.That(shipyard.BuildDrydockState(console).CarrierHostTooSmall, Is.True, "The bare test grid is far below Cruiser class."));
+
+            var smallHost = await DrydockTestHelpers.RunOnServer(pair,
+                () => shipyard.TryDrydockStore(console, consoleComp, operatorEnt, ShipyardConsoleUiKey.Shipyard));
+            Assert.That(smallHost, Is.Null, "A carrier too small to be one is refused before the pipeline.");
+
+            // A Cruiser-class host, and the ship grown to 99 tiles, which is Corvette class.
+            await server.WaitPost(() =>
+            {
+                var mapSys = server.System<SharedMapSystem>();
+                FillTiles(entMan, mapSys, stationGrid, -25, -20, 25, 20);
+                FillTiles(entMan, mapSys, ship, 0, 3, 3, 30);
+            });
+            await pair.RunTicksSync(5);
+
+            var bigHull = await DrydockTestHelpers.RunOnServer(pair,
+                () => shipyard.TryDrydockStore(console, consoleComp, operatorEnt, ShipyardConsoleUiKey.Shipyard));
+            Assert.That(bigHull, Is.Null, "A carrier drydock only takes Cutters.");
+
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(shipyard.BuildDrydockState(console).CarrierHostTooSmall, Is.False);
+                Assert.That(entMan.Deleted(ship), Is.False, "Both refusals leave the ship docked.");
+                Assert.That(entMan.HasComponent<ShuttleDeedComponent>(card), Is.True);
+            });
+
+            // The Corvette goes in at a station console, and the carrier then refuses to bring it out.
+            await server.WaitPost(() => entMan.RemoveComponent<DrydockCarrierConsoleComponent>(console));
+            var atStation = await DrydockTestHelpers.RunOnServer(pair,
+                () => shipyard.TryDrydockStore(console, consoleComp, operatorEnt, ShipyardConsoleUiKey.Shipyard));
+            Assert.That(atStation?.Result, Is.EqualTo(DrydockStoreResult.Success), "Control: a station console stores the Corvette.");
+            await pair.RunTicksSync(5);
+
+            await server.WaitPost(() => entMan.EnsureComponent<DrydockCarrierConsoleComponent>(console));
+            var bigRetrieve = await DrydockTestHelpers.RunOnServer(pair,
+                () => shipyard.TryDrydockRetrieve(console, consoleComp, operatorEnt, atStation!.Value.ShipId!.Value, ShipyardConsoleUiKey.Shipyard));
+            Assert.That(bigRetrieve, Is.Null, "A carrier drydock never brings out more than a Cutter.");
+
+            await pair.CleanReturnAsync();
+        }
+
+        /// <summary>A plain shipyard console on a small ship counts as a carrier and can't retrieve.</summary>
+        [Test]
+        public async Task AShipyardConsoleAboardASmallShipCannotRetrieve()
+        {
+            await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+            var server = pair.Server;
+            var entMan = server.EntMan;
+
+            var playerMan = server.ResolveDependency<IPlayerManager>();
+            var shipyard = server.System<ShipyardSystem>();
+            var itemSlots = server.System<ItemSlotsSystem>();
+
+            var session = playerMan.Sessions.First();
+            var (_, _, ship, _, _, _, operatorEnt) = await BuildConsoleAndShip(pair, session.UserId);
+
+            EntityUid shipConsole = default;
+            ShipyardConsoleComponent shipConsoleComp = default!;
+            await server.WaitPost(() =>
+            {
+                shipConsole = entMan.SpawnEntity(null, new EntityCoordinates(ship, new Vector2(1.5f, 1.5f)));
+                shipConsoleComp = entMan.EnsureComponent<ShipyardConsoleComponent>(shipConsole);
+                var blank = entMan.SpawnEntity(null, entMan.GetComponent<TransformComponent>(operatorEnt).Coordinates);
+                itemSlots.TryInsert(shipConsole, shipConsoleComp.TargetIdSlot, blank, user: null);
+            });
+            await pair.RunTicksSync(5);
+
+            await server.WaitAssertion(() =>
+            {
+                var tab = shipyard.BuildDrydockState(shipConsole);
+                Assert.That(tab.CarrierDrydock, Is.True, "The console stands on a ship with a deed, so it is a carrier.");
+                Assert.That(tab.CarrierHostTooSmall, Is.True, "Nine tiles is nowhere near Cruiser class.");
+            });
+
+            var retrieved = await DrydockTestHelpers.RunOnServer(pair,
+                () => shipyard.TryDrydockRetrieve(shipConsole, shipConsoleComp, operatorEnt, Guid.NewGuid(), ShipyardConsoleUiKey.Shipyard));
+            Assert.That(retrieved, Is.Null, "A small ship's console retrieves nothing.");
+
+            await pair.CleanReturnAsync();
+        }
+
+        /// <summary>A cut-down Capital is still a Capital, but a built-out Corvette can be a carrier.</summary>
+        [Test]
+        public async Task ACarrierGoesByTheCatalogueAsWellAsTheTiles()
+        {
+            await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+            var server = pair.Server;
+            var entMan = server.EntMan;
+
+            var playerMan = server.ResolveDependency<IPlayerManager>();
+            var shipyard = server.System<ShipyardSystem>();
+
+            var session = playerMan.Sessions.First();
+            var (_, stationGrid, ship, console, consoleComp, card, operatorEnt) = await BuildConsoleAndShip(pair, session.UserId);
+
+            await server.WaitPost(() =>
+            {
+                entMan.EnsureComponent<DrydockCarrierConsoleComponent>(console);
+                FillTiles(entMan, server.System<SharedMapSystem>(), stationGrid, -25, -20, 25, 20);
+                entMan.EnsureComponent<VesselComponent>(ship).VesselId = "Arkansaw";
+            });
+            await pair.RunTicksSync(5);
+
+            var capital = await DrydockTestHelpers.RunOnServer(pair,
+                () => shipyard.TryDrydockStore(console, consoleComp, operatorEnt, ShipyardConsoleUiKey.Shipyard));
+            Assert.That(capital, Is.Null, "Nine tiles, but the catalogue says Capital, so the carrier refuses it.");
+
+            await server.WaitAssertion(() =>
+            {
+                var tab = shipyard.BuildDrydockState(console);
+                Assert.That(tab.CarrierHostTooSmall, Is.False, "Control: 500 tiles and no catalogue entry is a Cruiser host.");
+                Assert.That(tab.CarrierTakesDeedShip, Is.False);
+                Assert.That(entMan.Deleted(ship), Is.False);
+                Assert.That(entMan.HasComponent<ShuttleDeedComponent>(card), Is.True);
+            });
+
+            await server.WaitPost(() => entMan.EnsureComponent<VesselComponent>(stationGrid).VesselId = "Akula");
+            await server.WaitAssertion(() =>
+                Assert.That(shipyard.BuildDrydockState(console).CarrierHostTooSmall, Is.False, "A Corvette built out to 500 tiles is a Cruiser host."));
+
+            await pair.CleanReturnAsync();
+        }
+
+        private static void FillTiles(IEntityManager entMan, SharedMapSystem mapSys, EntityUid grid, int x0, int y0, int width, int height)
+        {
+            var gridComp = entMan.GetComponent<MapGridComponent>(grid);
+            for (var x = x0; x < x0 + width; x++)
+            {
+                for (var y = y0; y < y0 + height; y++)
+                {
+                    mapSys.SetTile(grid, gridComp, new Vector2i(x, y), new Tile(1));
+                }
+            }
         }
 
         /// <summary>

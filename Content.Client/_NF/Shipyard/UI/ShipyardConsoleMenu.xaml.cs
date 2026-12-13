@@ -692,6 +692,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         // RenameButton.Disabled = !hasShipDeed;
 
         _retrieveCooldownSeconds = state.Drydock.RetrieveCooldownSecondsLeft; // Triad
+        ApplyCarrier(state.Drydock); // Triad
 
         TargetIdButton.Text = state.IsTargetIdPresent
             ? Loc.GetString("id-card-console-window-eject-button")
@@ -748,7 +749,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         DrawRetrieveButton(); // Triad
         _offerClocks.Clear();
         _escrowRows.Clear();
-        _lastReissueShip = state.Drydock.CanReissueToCard ? state.Drydock.ShipsOut.FirstOrDefault() : null;
+        _lastReissueShip = state.Drydock.CanReissueToCard && !state.Drydock.CarrierDrydock ? state.Drydock.ShipsOut.FirstOrDefault() : null; // Triad: carrier drydock
         PopulateDeedShip(state.Drydock.DeedShip, state.Drydock.StoreProgressPercent);
         // A pending reclaim lasts only while the ship is still in the lot and can still be paid for.
         _reclaiming = _lastImpounded.FirstOrDefault(s => s.ShipId == _reclaiming?.ShipId && s.Redeemable && s.Fee <= _lastBalance);
@@ -837,6 +838,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         // overwritten the indicator, so the next frame draws it again.
         var note = !ship.Docked
             ? Loc.GetString("shipyard-console-store-not-docked-note")
+            : CarrierStoreNote(ship) is { } carrierNote ? carrierNote // Triad: carrier drydock
             : ship.TooLargeTiles > 0 ? Loc.GetString("shipyard-console-store-too-large-note", ("tiles", ship.TooLargeTiles), ("max", ship.MaxTiles))
             : ship.FittingBerthIds.Count == 0 ? Loc.GetString("shipyard-console-store-no-fit-button") : null;
         StoreStatusLabel.Text = note ?? string.Empty;
@@ -864,7 +866,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
                 : _reclaiming != null ? "shipyard-console-store-reclaim-button"
                 : "shipyard-console-store-button";
             row.StoreButton.Text = Loc.GetString(label);
-            row.StoreButton.Disabled = !fits || !_validId || _store.Active || _reclaiming == null && _lastDeedShip is { Docked: false };
+            row.StoreButton.Disabled = !fits || !_validId || _store.Active || _reclaiming == null && _lastDeedShip is { Docked: false }
+                || _reclaiming == null && _lastDeedShip is { } deedShip && CarrierStoreNote(deedShip) != null; // Triad: carrier drydock
             row.StoreButton.ToolTip = _incoming.ContainsKey(row.BerthId) ? Loc.GetString("shipyard-console-store-takes-landing") : null;
 
             // Show the clean button if this is a clean store. Reclaiming an impound should not show this button.
@@ -1060,9 +1063,17 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
         // Shown only when it would work, so the one primary button here is always one that does.
         // A running retrieve redraws its figure on this button the next frame, if this is its ship.
-        RetrieveButton.Visible = _lastCanRetrieve && berth.OccupantShipId != null && berth.OccupantState == "Stored";
+        RetrieveButton.Visible = _lastCanRetrieve && berth.OccupantShipId != null && berth.OccupantState == "Stored"
+            && CarrierRetrieves(berth.OccupantShipId); // Triad: carrier drydock
         DrawRetrieveButton(); // Triad
         _retrieve.InvalidateDrawn();
+
+        // Triad: a carrier drydock only stores and retrieves
+        if (_carrier)
+        {
+            CancelTransferButton.Visible = false;
+            return;
+        }
 
         // Nothing else can be done to a ship in escrow until the offer is answered, withdrawn, or
         // expires, so Cancel stands alone rather than over a column of greyed verbs.

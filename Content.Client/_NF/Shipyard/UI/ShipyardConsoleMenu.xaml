@@ -204,6 +204,12 @@
                                 Orientation="Vertical"
                                 HorizontalExpand="True"
                                 VerticalExpand="True">
+                        <!-- Triad: carrier drydock -->
+                        <Label Name="CarrierBanner"
+                                Visible="False"
+                                Modulate="#d9a441"
+                                Align="Center"
+                                Margin="0 8 0 0"/>
                         <PanelContainer Name="DeedShipPanel"
                                 Visible="False"
                                 Margin="0 8 0 6">

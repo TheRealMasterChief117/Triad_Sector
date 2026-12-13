@@ -171,6 +171,9 @@ public sealed partial class ShipyardSystem
             return Refuse(uid, component, player, Loc.GetString("shipyard-console-import-error-disabled"));
         }
 
+        if (CarrierRulesFor(uid) != null)
+            return Refuse(uid, component, player, Loc.GetString("shipyard-console-import-error-carrier"));
+
         if (!TryGetOperatorAccount(player, out var operatorAccount))
             return Refuse(uid, component, player, Loc.GetString("shipyard-console-import-error-no-account"));
 

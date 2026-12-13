@@ -73,6 +73,24 @@ public sealed record DrydockTabState
     /// <summary>Seconds until the operator's account can retrieve again, or null if it can now.</summary>
     public int? RetrieveCooldownSecondsLeft;
 
+    /// <summary>Whether this console is a carrier drydock.</summary>
+    public bool CarrierDrydock;
+
+    /// <summary>Largest hull class a carrier drydock stores or retrieves.</summary>
+    public string? CarrierMaxClass;
+
+    /// <summary>Smallest ship a carrier drydock works on.</summary>
+    public string? CarrierMinHostClass;
+
+    /// <summary>Whether the carrier's own ship is below <see cref="CarrierMinHostClass"/>.</summary>
+    public bool CarrierHostTooSmall;
+
+    /// <summary>Stored ships this carrier can retrieve.</summary>
+    public List<Guid> CarrierShips = new();
+
+    /// <summary>Whether this carrier can store the ship on the inserted deed.</summary>
+    public bool CarrierTakesDeedShip;
+
     public DrydockTabState(
         bool drydockEnabled,
         List<StoredShipInfo> storedShips,

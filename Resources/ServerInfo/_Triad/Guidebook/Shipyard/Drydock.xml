@@ -42,6 +42,15 @@
 	- A pending rename, if you queued one, is applied to the shuttle.
     - You may only have two ships out active in space at a time.
 
+	[color=#897236][mono]──── [color=#d9a441][bold]CARRIER DRYDOCK[/bold][/color] ─────────────────────────────────[/mono][/color]
+
+	A shipyard console aboard a ship is a carrier drydock. On a Cruiser-class ship or bigger, it stores and retrieves Cutters without a trip to the station. On a smaller ship it does nothing.
+
+	- A Cutter docks to the carrier and stores from the console as it would at a station. A retrieved Cutter arrives docked to the carrier.
+	- Only Cutter-class hulls, up to 96 tiles. Anything bigger goes in and out at a station.
+	- A hull is held to the class it was sold as as well as its tiles. A Capital cut down to 96 tiles is still a Capital. A carrier only needs to be a Cruiser by its tiles or by the class it was sold as.
+	- Berth purchases, sales, transfers, renames and impound reclaims are done at a station.
+
 	[color=#897236][mono]──── [color=#00ccff][bold]CLEANING[/bold][/color] ──────────────────────────────────────[/mono][/color]
 
     - Instead of traditionally storing a ship, you can use the 'Clean & store' button to request the ship to be cleaned when it arrives at the drydock.

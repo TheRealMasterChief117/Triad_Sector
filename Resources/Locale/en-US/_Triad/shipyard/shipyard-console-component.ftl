@@ -39,8 +39,8 @@ shipyard-console-reissue-tooltip = Moves this ship's deed to the inserted card a
 
 shipyard-console-store-not-docked = Ship must be docked to this station first before storing.
 shipyard-console-store-not-docked-note = Not docked at this station.
-shipyard-console-carrier-banner = Carrier drydock: stores and retrieves {$max}-class hulls only. Everything else is done at a station.
-shipyard-console-carrier-host-note = This ship is too small to run a drydock: it needs a {$min}-class hull.
+shipyard-console-carrier-banner = Carrier drydock: This can store and retrieve {$max}-class hulls only.
+shipyard-console-carrier-host-note = This ship is too small to run act as a carrier: it needs to be a {$min}-class hull or larger.
 shipyard-console-carrier-too-large-note = A carrier drydock only takes {$max}-class hulls.
 
 shipyard-console-deed-ship = · {$class}

@@ -1225,7 +1225,6 @@ public sealed partial class DrydockSystem : EntitySystem
 
         await StoreSweep(ctx, slice, DrydockPhase.Purge, toClear, uid =>
         {
-            // A container purged earlier in the list takes its contents with it.
             if (TerminatingOrDeleted(uid))
                 return;
 
@@ -1272,44 +1271,41 @@ public sealed partial class DrydockSystem : EntitySystem
     {
         var artifacts = new List<EntityUid>();
 
-        // One walk for both rules. A permitted item is judged by its permit alone, whichever way
-        // that goes; anything else that is marked goes.
         foreach (var uid in _fidelity.GridTreeList(ctx.GridUid))
         {
-            var targetPos = _xform.GetWorldPosition(uid);
+            if (!HasComp<XenoArtifactComponent>(uid))
+                continue;
 
-            if (HasComp<XenoArtifactComponent>(uid))
-            {
-                artifacts.Add(uid);
-
-                // Empty storage
-                if (TryComp<StorageComponent>(uid, out var storage))
-                {
-                    foreach (var entity in storage.Container.ContainedEntities)
-                    {
-                        if (TerminatingOrDeleted(entity))
-                            continue;
-
-                        _xform.SetWorldPositionRotation(entity, targetPos + _random.NextVector2Box() / 4, _random.NextAngle());
-                    }
-                }
-
-                // Spawn artifact fragments in return for deletion
-                var amount = _random.Next(MinPurgedArtifactFragments, MaxPurgedArtifactFragments);
-                var stacks = _stack.SpawnMultiple(PurgedArtifactStackProtoId, amount, uid.ToCoordinates());
-                foreach (var stackEnt in stacks)
-                {
-                    _xform.SetWorldPositionRotation(stackEnt, targetPos + _random.NextVector2Box() / 4, _random.NextAngle());
-                    _xform.AttachToGridOrMap(stackEnt);
-                }
-            }
+            artifacts.Add(uid);
         }
 
         await StoreSweep(ctx, slice, DrydockPhase.Purge, artifacts, uid =>
         {
-            // A container purged earlier in the list takes its contents with it.
             if (TerminatingOrDeleted(uid))
                 return;
+
+            var targetPos = _xform.GetWorldPosition(uid);
+
+            // Empty storage
+            if (TryComp<StorageComponent>(uid, out var storage))
+            {
+                foreach (var storedEnt in storage.Container.ContainedEntities)
+                {
+                    if (TerminatingOrDeleted(storedEnt))
+                        continue;
+
+                    _xform.SetWorldPositionRotation(storedEnt, targetPos + _random.NextVector2Box() / 4, _random.NextAngle());
+                }
+            }
+
+            // Spawn artifact fragments in return for deletion
+            var amount = _random.Next(MinPurgedArtifactFragments, MaxPurgedArtifactFragments);
+            var stacks = _stack.SpawnMultiple(PurgedArtifactStackProtoId, amount, uid.ToCoordinates());
+            foreach (var stackEnt in stacks)
+            {
+                _xform.SetWorldPositionRotation(stackEnt, targetPos + _random.NextVector2Box() / 4, _random.NextAngle());
+                _xform.AttachToGridOrMap(stackEnt);
+            }
 
             Del(uid);
         });

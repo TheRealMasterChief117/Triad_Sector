@@ -6749,3 +6749,37 @@ Entries:
   id: 2785
   time: '2026-12-12T18:44:48.0000000+00:00'
   url: https://github.com/Triad-Sector-org/Triad_Sector/pull/913
+- author: CFrala
+  changes:
+    - type: Fix
+      message: You now no longer sound like a ketchup bottle when asleep.
+  id: 2786
+  time: '2026-12-13T12:47:17.0000000+00:00'
+  url: https://github.com/Triad-Sector-org/Triad_Sector/pull/921
+- author: Lendg22
+  changes:
+    - type: Tweak
+      message: >-
+        The Exosuit PKA is now Full-Auto by default, but you can still put it on
+        semi if you wish before you install it.
+  id: 2787
+  time: '2026-12-13T12:47:40.0000000+00:00'
+  url: https://github.com/Triad-Sector-org/Triad_Sector/pull/919
+- author: keljee
+  changes:
+    - type: Fix
+      message: >-
+        Fixed offset of the food-o-mat and medical assemblers so they are no
+        longer floating.
+  id: 2788
+  time: '2026-12-13T12:48:49.0000000+00:00'
+  url: https://github.com/Triad-Sector-org/Triad_Sector/pull/918
+- author: Malfaltto
+  changes:
+    - type: Tweak
+      message: >-
+        The base midi library has been changed! Now instruments use a more rich
+        sounding soundfont!
+  id: 2789
+  time: '2026-12-14T02:09:43.0000000+00:00'
+  url: https://github.com/Triad-Sector-org/Triad_Sector/pull/912

@@ -11,6 +11,7 @@ on:
     paths:
       - "Resources/Prototypes/**"
       - "Resources/*migration.yml"
+      - "Content.Server/Maps/MapMigrationSystem.cs"
       - "Tools/check_prototype_migrations.py"
       - ".github/workflows/prototype-migrations.yml"
 

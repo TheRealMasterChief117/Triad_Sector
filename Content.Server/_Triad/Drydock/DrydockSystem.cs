@@ -62,8 +62,10 @@ using Content.Server.Cargo.Systems;
 using Content.Server.Construction.Components;
 using Content.Server.Power.Components;
 using Content.Server.RoundEnd;
+using Content.Server.Storage.EntitySystems;
 using Content.Shared.Atmos.Piping.Unary.Components;
 using Content.Shared.Fluids.Components;
+using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Tag;
 using Robust.Shared.Physics;
 
@@ -1271,7 +1273,7 @@ public sealed partial class DrydockSystem : EntitySystem
         return true;
     }
 
-    /// <summary>Deletes xeno artifacts, ejecting their contents.</summary>
+    /// <summary>Deletes xeno artifacts, ejecting their contents and spawning fragments in their place.</summary>
     private async Task PurgeArtifactsSliced(DrydockStoreContext ctx, IDrydockSlice slice)
     {
         var artifacts = new List<EntityUid>();
@@ -1280,6 +1282,12 @@ public sealed partial class DrydockSystem : EntitySystem
         {
             if (!HasComp<XenoArtifactComponent>(uid))
                 continue;
+
+            var coordinates = _xform.GetMoverCoordinates(uid);
+
+            // Empty storage
+            if (TryComp<StorageComponent>(uid, out var storage))
+                _containers.EmptyContainer(storage.Container, destination: coordinates);
 
             artifacts.Add(uid);
         }
@@ -1290,18 +1298,6 @@ public sealed partial class DrydockSystem : EntitySystem
                 return;
 
             var targetPos = _xform.GetWorldPosition(uid);
-
-            // Empty storage
-            if (TryComp<StorageComponent>(uid, out var storage))
-            {
-                foreach (var storedEnt in storage.Container.ContainedEntities)
-                {
-                    if (TerminatingOrDeleted(storedEnt))
-                        continue;
-
-                    _xform.SetWorldPositionRotation(storedEnt, targetPos + _random.NextVector2Box() / 4, _random.NextAngle());
-                }
-            }
 
             // Spawn artifact fragments in return for deletion
             var amount = _random.Next(MinPurgedArtifactFragments, MaxPurgedArtifactFragments);

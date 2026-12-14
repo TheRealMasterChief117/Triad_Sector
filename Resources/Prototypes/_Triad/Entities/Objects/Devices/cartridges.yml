@@ -1,7 +1,7 @@
 - type: entity
   parent: NFBasePDACartridge
   id: ShuttleStatisticsCartridge
-  name: Shuttle Statistics cartridge
+  name: ShuttleStats cartridge
   description: A program for keeping track of your shuttles.
   components:
   - type: Sprite

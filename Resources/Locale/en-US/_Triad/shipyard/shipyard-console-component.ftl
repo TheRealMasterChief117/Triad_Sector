@@ -30,7 +30,7 @@ shipyard-console-lockout-title = ACCESS DENIED
 shipyard-console-lockout-subtitle = BIOMETRIC MISMATCH
 shipyard-console-lockout-body = This card is registered to another operator.
 
-shipyard-console-denied-subtitle = Enlisted personnel may not store provisioned equipment.
+shipyard-console-denied-subtitle = Provisioned equipment cannot be stored.
 shipyard-console-purchase-ship-out = You already have a ship underway, or you have more than two ships out.
 
 shipyard-console-reissue-ship = · {$class} · in space

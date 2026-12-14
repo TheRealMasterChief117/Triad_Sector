@@ -3,6 +3,7 @@ tfa-paper-ship-tax-text =
     {"[italic]SHIP TAX REPORT[/italic][/head]"}
     {"[bold]Sent to:[/bold]"} {$name}
     {"[bold]Ship name:[/bold]"} {$ship}
+    {"[bold]Sent at:[/bold]"} {$time}
     {"[color=#FFA97F]▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬[/color]"}
 
     {"[head=3]Tax expenses:[/head]"}

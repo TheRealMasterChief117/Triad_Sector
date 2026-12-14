@@ -1104,6 +1104,7 @@ public sealed partial class DrydockSystem : EntitySystem
         var subtext = Loc.GetString("tfa-paper-ship-tax-next-retrieve", ("total", totalTax), ("ship", shipName));
 
         var autoCallTime = _roundEndSystem.GetAutoCallTime();
+        var sentTime = ServerDateSystem.ServerDate.ToString("MMMM dd, yyyy", CultureInfo.InvariantCulture);
         if (autoCallTime != null)
         {
             var roundEndTime = TimeSpan.FromSeconds(Math.Floor(autoCallTime.Value.TotalSeconds))
@@ -1113,11 +1114,15 @@ public sealed partial class DrydockSystem : EntitySystem
 
             var dateString = futureTaxDate.ToString("MMMM dd, yyyy", CultureInfo.InvariantCulture) + " " + roundEndTime.ToString("hh\\:mm");
             subtext = Loc.GetString("tfa-paper-ship-tax-next-cycle", ("total", totalTax), ("ship", shipName), ("date", dateString));
+
+            var cycleTime = _timing.CurTime.Subtract(_ticker.RoundStartTimeSpan).ToString("hh\\:mm");
+            sentTime += $" {cycleTime}";
         }
 
         var taxReportLoc = Loc.GetString(
             consoleComp.TaxReportLoc,
             ("ship", shipName),
+            ("time", sentTime),
             ("list", taxReportMsg.ToMarkup()),
             ("name", ownerUid),
             ("total", totalTax),

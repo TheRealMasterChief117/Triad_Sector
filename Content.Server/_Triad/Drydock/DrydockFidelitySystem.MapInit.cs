@@ -1,18 +1,14 @@
-using System;
 using System.Collections;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using Content.Shared._Triad.Drydock;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
-using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.Manager;
-using Robust.Shared.Serialization.Manager.Attributes;
 using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Serialization.Markdown.Value;
 using Robust.Shared.Serialization.TypeSerializers.Interfaces;
@@ -29,15 +25,7 @@ public enum DrydockMapInitMode : byte
     Revert,
 
     /// <summary>
-    /// A legacy import's first map init. The old save writer relied on the loader map-initializing
-    /// a ship, so its documents never carried what a fill spawns: an airlock's door electronics, a
-    /// light's bulb. Those are kept, and the store files them as the document's own. A persisted
-    /// field the file left null or empty keeps what map init put in it, for the same reason: a
-    /// dispenser's storage slots, a mob's combat-mode action, a radio's channels (and a vending
-    /// machine the old file saved with no stock at all is stocked). Any other persisted field is
-    /// put back, so a gun does not refill and a rolled value keeps the file's roll, and the fill
-    /// guards still hold, so a container the file did fill gets nothing on top. Never a cvar
-    /// value: the import picks it.
+    /// Ensures pre-filled containers don't fill. Used for first-time imported ships from a YML file.
     /// </summary>
     Import,
 }

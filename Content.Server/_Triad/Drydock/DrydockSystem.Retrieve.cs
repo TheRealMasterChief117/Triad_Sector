@@ -1094,12 +1094,10 @@ public sealed partial class DrydockSystem
         }
 
         await ReviveFilledHandsSliced(grid, slice);
+        await ReviveDispenserSlotsSliced(grid, slice);
 
         if (!mapInitRaised)
-        {
-            await ReviveDispenserSlotsSliced(grid, slice);
             await ReviveCabinetLocksSliced(grid, slice);
-        }
 
         await ScrubStaleLatheProductionSliced(grid, slice);
 

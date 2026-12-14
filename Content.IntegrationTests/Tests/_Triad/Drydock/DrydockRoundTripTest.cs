@@ -2983,6 +2983,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             {
                 cfg.SetCVar(TriadCCVars.DrydockEnabled, true);
                 cfg.SetCVar(TriadCCVars.DrydockReadOnly, false);
+                cfg.SetCVar(TriadCCVars.DrydockRetrieveCooldownSeconds, 0);
 
                 // Slicing off, which for this cvar means no job and no queue at all rather than a
                 // job with a zero budget: the pipeline runs on the caller's own async path, so the

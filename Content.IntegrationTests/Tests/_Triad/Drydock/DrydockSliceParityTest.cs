@@ -240,6 +240,8 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             {
                 cfg.SetCVar(TriadCCVars.DrydockEnabled, true);
                 cfg.SetCVar(TriadCCVars.DrydockReadOnly, false);
+                cfg.SetCVar(TriadCCVars.DrydockRetrieveCooldownSeconds, 0);
+                cfg.SetCVar(TriadCCVars.DrydockBerthLimit, 25);
 
                 // Not for the retrieve, which loads onto a private map of its own and no longer
                 // refuses without this one. The shipyard's own paths still want a staged map.

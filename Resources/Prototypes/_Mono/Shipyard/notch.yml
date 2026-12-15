@@ -10,7 +10,7 @@
   name: DIS Notch
   description: A small salvage shuttle featuring the bare minimum for any fresh aspiring scavenger in the sector. Fast and compact. A proud piece of Drake Industries' civilian spacecrafts collection.
   price: 25900
-  category: Small
+  category: Corvette
   group: Shipyard
   shuttlePath: /SharedMaps/_Mono/Shuttles/notch.yml
   guidebookPage: Null

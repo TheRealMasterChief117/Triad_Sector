@@ -209,10 +209,10 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
     /// <summary>Transfer offer length in minutes, for the transfer prompt.</summary>
     private int _offerMinutes;
-    private readonly List<VesselSize> _categoryStrings = new();
+    private readonly List<ShipSizeClass> _categoryStrings = new();
     private readonly List<VesselClass> _classStrings = new();
     private readonly List<VesselEngine> _engineStrings = new();
-    private VesselSize? _category;
+    private ShipSizeClass? _category;
     private VesselClass? _class;
     private VesselEngine? _engine;
 
@@ -538,7 +538,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         _categoryStrings.Sort();
 
         // Add "All" category at the top of the list
-        _categoryStrings.Insert(0, VesselSize.All);
+        _categoryStrings.Insert(0, ShipSizeClass.All);
 
         foreach (var str in _categoryStrings)
         {

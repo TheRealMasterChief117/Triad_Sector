@@ -9,7 +9,7 @@
   name: SKR Peregrine
   description: A dedicated salvage vessel w/ 6 mining autopulsers. No defensive armaments outside of that. Comes with an FTL drive.
   price: 60000
-  category: Medium
+  category: Frigate
   group: Shipyard
   shuttlePath: /SharedMaps/_Mono/Shuttles/peregrine.yml
   guidebookPage: Null

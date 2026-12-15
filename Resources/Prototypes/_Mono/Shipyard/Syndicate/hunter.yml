@@ -4,7 +4,7 @@
   name: Hunter
   description: A cheap, armored personnel carrier armed with 4 100mm autocannons.
   price: 50000
-  category: Small
+  category: Corvette
   group: Syndicate
   shuttlePath: /SharedMaps/_Mono/Shuttles/Syndicate/hunter.yml
   guidebookPage: Null

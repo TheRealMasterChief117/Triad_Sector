@@ -6,7 +6,7 @@
   name: PPU Remontnik
   description: A USSP engineering and mining vessel designed by PPU. Comes with an FTL, potatoes with butter and alcohol in the fridge.
   price: 102000
-  category: Medium
+  category: Cruiser
   group: BlackMarket
   access: Mercenary
   shuttlePath: /SharedMaps/_Mono/Shuttles/USSP/remontnik.yml

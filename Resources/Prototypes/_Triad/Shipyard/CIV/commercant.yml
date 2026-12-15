@@ -11,7 +11,7 @@
   name: NSC Commercant
   description: The Commerçant is a moderately armored large cargo freighter equipped with a top-of-the-line FTL drive, powered by an AME and armed with multiple close-in weapon systems designed to stop any boarding party. The Commerçant's cargo bay is able to store up to 328 cargo crates for both short and long range transportation.
   price: 193000
-  category: Large
+  category: Capital
   group: Shipyard
   shuttlePath: /SharedMaps/_Triad/Shuttles/CIV/commercant.yml
   #guidebookPage: ShipyardCommerçant

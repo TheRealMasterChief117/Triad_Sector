@@ -10,7 +10,7 @@
   name: SHM Magus
   description: An armed, PMC-rated medical lighter designed for planetary expeditions.
   price: 69420 # ~20,000$ markup
-  category: Medium
+  category: Frigate
   group: Shipyard
   shuttlePath: /SharedMaps/_Mono/Shuttles/Expedition/magus.yml
   guidebookPage: null

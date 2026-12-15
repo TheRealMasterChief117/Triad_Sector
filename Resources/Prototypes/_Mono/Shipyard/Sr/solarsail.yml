@@ -4,7 +4,7 @@
   name: Solarsail
   description: A personal transport and mobile office for the Overseer. Part of the combined service ship.
   price: 25500
-  category: Small
+  category: Corvette
   group: Sr
   access: HeadOfPersonnel
   shuttlePath: /SharedMaps/_Mono/Shuttles/solarsail.yml

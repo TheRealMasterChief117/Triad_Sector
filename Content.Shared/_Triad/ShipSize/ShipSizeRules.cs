@@ -41,7 +41,7 @@ public static class ShipSizeRules
     /// <summary>The next class up, or null from the top of the ladder. Drives an upgrade's price quote.</summary>
     public static ShipSizeClass? NextSizeClass(ShipSizeClass sizeClass)
     {
-        return sizeClass == ShipSizeClass.SuperCapital ? null : sizeClass + 1;
+        return sizeClass == ShipSizeClass.Supercapital ? null : sizeClass + 1;
     }
 
     /// <summary>

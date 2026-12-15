@@ -191,7 +191,7 @@ public sealed partial class ShuttleStatisticsUiFragment : BoxContainer
             min = maxTiles + 1;
         }
 
-        ClassContainer.AddChild(BuildClassCell(ShipSizeClass.SuperCapital,
+        ClassContainer.AddChild(BuildClassCell(ShipSizeClass.Supercapital,
             Loc.GetString("shuttle-statistics-class-range-last", ("min", min)),
             activeClasses));
 

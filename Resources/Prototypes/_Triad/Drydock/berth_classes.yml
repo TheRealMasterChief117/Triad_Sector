@@ -1,5 +1,3 @@
-# Triad: drydock berth prices, one per hull size class. The ladder doubles with the class so a
-# berth stays a fraction of a hull of that class. Ids are ShipSizeClass names.
 - type: drydockBerthClass
   id: Cutter
   price: 2500
@@ -22,6 +20,6 @@
   maxPerCharacter: 1
 
 - type: drydockBerthClass
-  id: SuperCapital
+  id: Supercapital
   price: 80000
   maxPerCharacter: 1

@@ -1,6 +1,3 @@
-# Triad: the drydock berth class of every shipyard vessel, generated from its grid file's filled
-# tile count. Kept honest by DrydockVesselClassTableTest; re-run that test after changing a hull
-# and paste the corrected rows it prints.
 - type: drydockVesselClass
   id: Adjutant
   class: Frigate
@@ -75,7 +72,7 @@
 
 - type: drydockVesselClass
   id: Commercant
-  class: SuperCapital
+  class: Capital
 
 - type: drydockVesselClass
   id: Drakon

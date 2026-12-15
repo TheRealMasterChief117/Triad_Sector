@@ -79,7 +79,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
             var store = server.ResolveDependency<DrydockStore>();
-            await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var fixture = await BuildAbortFixture(pair, sliced: false);
 
@@ -148,7 +148,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
             var store = server.ResolveDependency<DrydockStore>();
-            await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var fixture = await BuildAbortFixture(pair, sliced: true);
 

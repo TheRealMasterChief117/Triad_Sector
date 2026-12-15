@@ -1,24 +1,8 @@
+using Content.Shared._NF.Shipyard.Prototypes;
 using Content.Shared._Triad.ShipSize;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._Triad.Drydock;
-
-/// <summary>
-/// The berth class a shipyard vessel is sold with. The id is the vessel prototype id, and the class
-/// is measured from the vessel's grid file, so a purchase quotes and charges from this row before
-/// the hull exists. DrydockVesselClassTableTest loads every hull and fails on a row that disagrees
-/// with the grid.
-/// </summary>
-[Prototype]
-public sealed partial class DrydockVesselClassPrototype : IPrototype
-{
-    [IdDataField]
-    public string ID { get; private set; } = default!;
-
-    /// <summary>The hull class the vessel's grid measures as.</summary>
-    [DataField(required: true)]
-    public ShipSizeClass Class;
-}
 
 /// <summary>
 /// The berth half of a vessel's shipyard price, read the same way on both sides so the listing's
@@ -27,11 +11,11 @@ public sealed partial class DrydockVesselClassPrototype : IPrototype
 public static class DrydockVesselBerths
 {
     /// <summary>The vessel's berth class from the table, false when it has no row.</summary>
-    public static bool TryGetClass(IPrototypeManager prototypes, string vesselId, out ShipSizeClass sizeClass)
+    public static bool TryGetClass(IPrototypeManager prototypes, ProtoId<VesselPrototype> vesselId, out ShipSizeClass sizeClass)
     {
-        if (prototypes.TryIndex<DrydockVesselClassPrototype>(vesselId, out var row))
+        if (prototypes.TryIndex(vesselId, out var vessel))
         {
-            sizeClass = row.Class;
+            sizeClass = vessel.Category;
             return true;
         }
 
@@ -46,7 +30,7 @@ public static class DrydockVesselBerths
     }
 
     /// <summary>The berth price for a vessel from its table row, false when the vessel has no row.</summary>
-    public static bool TryGetBerthPrice(IPrototypeManager prototypes, string vesselId, out int price)
+    public static bool TryGetBerthPrice(IPrototypeManager prototypes, ProtoId<VesselPrototype> vesselId, out int price)
     {
         if (TryGetClass(prototypes, vesselId, out var sizeClass))
         {

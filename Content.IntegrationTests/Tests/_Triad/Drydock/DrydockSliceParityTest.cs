@@ -72,7 +72,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             // Three, one per store below, because a berth is only freed once the retrieve that
             // empties it has finished.
             for (var i = 0; i < 3; i++)
-                await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+                await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, ship) = await BuildShipAndStation(pair);
 

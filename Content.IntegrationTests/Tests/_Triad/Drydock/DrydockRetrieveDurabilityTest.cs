@@ -54,7 +54,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await DrydockRoundTripTest.BuildShipAndStation(pair);
             await server.WaitPost(() => entMan.SpawnEntity(ItemProtoId, new EntityCoordinates(shipGrid, new Vector2(0.5f, 0.5f))));
@@ -154,7 +154,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await DrydockRoundTripTest.BuildShipAndStation(pair);
 
@@ -222,7 +222,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await DrydockRoundTripTest.BuildShipAndStation(pair);
             await server.WaitPost(() => entMan.SpawnEntity(ItemProtoId, new EntityCoordinates(shipGrid, new Vector2(0.5f, 0.5f))));
@@ -293,7 +293,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await DrydockRoundTripTest.BuildShipAndStation(pair);
 

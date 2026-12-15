@@ -79,8 +79,9 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     /// <summary>The last deed ship drawn, so a timeout can restore the card.</summary>
     private DrydockDeedShipInfo? _lastDeedShip;
 
-    /// <summary>Triad: the ship the operator has out when the inserted card has no deed.</summary>
-    private DrydockReissueShipInfo? _lastReissueShip;
+    private List<DrydockReissueShipInfo>? _lastReissueShips;
+
+    private DeedShipRow? _activeDeedRow;
 
     // Retrieve is the same shape on the details button, drawn only while the details show the ship
     // being retrieved, and greyed for every other berth.
@@ -98,7 +99,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
     private readonly List<BaseWindow> _openPrompts = new();
 
-    private int? _lastBerthRowCount = null;
+    private int? _lastBerthRowCount;
 
     private int _maxShipsOut;
 
@@ -217,8 +218,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
     private List<string> _lastAvailableProtos = new();
     private List<string> _lastUnavailableProtos = new();
-    private bool _freeListings = false;
-    private bool _validId = false;
+    private bool _freeListings;
+    private bool _validId;
 
     public ShipyardConsoleMenu()
     {
@@ -235,16 +236,6 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
         _cfg.OnValueChanged(TriadCCVars.DrydockMaximumShipsOut, v => _maxShipsOut = v, true);
 
-        // Triad: drydock tab
-        ReissueButton.OnPressed += _ =>
-        {
-            if (_lastReissueShip is not { } outShip)
-                return;
-
-            // Held down until the state that answers it redraws the card.
-            ReissueButton.Disabled = true;
-            OnReissueDeed?.Invoke(outShip.Ship);
-        };
         RetrieveButton.OnPressed += _ =>
         {
             if (_selectedBerth?.OccupantShipId is not { } shipId)
@@ -277,15 +268,21 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         ViewBerthButton.OnPressed += _ => SetDrydockView(importView: false);
         ViewImportButton.OnPressed += _ => SetDrydockView(importView: true);
         SetDrydockView(importView: false);
-        // The lockout's two big lines at the sizes they were designed at; Nano names no face that large.
+
         LockoutTitle.FontOverride = _resourceCache.NotoStack("Bold", 44);
         LockoutSubtitle.FontOverride = _resourceCache.NotoStack(size: 14);
-        // The stripes tile through a style box: TextureRect's Tile mode is unimplemented in the
-        // engine and draws the texture once in the top-left corner.
         LockoutStripes.PanelOverride = new StyleBoxTexture
         {
             Texture = _resourceCache.GetResource<TextureResource>("/Textures/_Triad/Interface/drydock_lockout_stripes.png").Texture,
             Mode = StyleBoxTexture.StretchMode.Tile,
+        };
+
+        NoIdTitle.FontOverride = _resourceCache.NotoStack("Bold", 22);
+        NoIdStripes.PanelOverride = new StyleBoxTexture
+        {
+            Texture = _resourceCache.GetResource<TextureResource>("/Textures/_Triad/Interface/drydock_caution_stripes.png").Texture,
+            Modulate = Color.Black,
+            Mode = StyleBoxTexture.StretchMode.Tile
         };
     }
 
@@ -306,7 +303,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             }
             else if (_store.NeedsRedraw(out var dots))
             {
-                StoreStatusLabel.Text = _store.Percent is { } percent
+                _activeDeedRow!.StoreStatusLabel.Text = _store.Percent is { } percent
                     ? Loc.GetString("shipyard-console-storing-percent-button", ("percent", percent))
                     : Loc.GetString("shipyard-console-storing-button") + new string('.', dots);
             }
@@ -361,7 +358,6 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             DrawRetrieveButton();
     }
 
-    private List<StoredShipInfo> _lastShips = new();
     private List<DrydockBerthInfo> _lastBerths = new();
 
     /// <summary>Empty berths from the last state, in berth order.</summary>
@@ -711,14 +707,19 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         _drydockEnabled = state.Drydock.DrydockEnabled; // Triad: drydock, listings quote the berth
         PopulateProducts(_lastAvailableProtos, _lastUnavailableProtos, _freeListings, _validId);
 
-        // Triad: drydock tab. Hidden outright when the master switch is off, rather than shown with
-        // buttons that would every one of them come back refused.
-        Tabs.SetTabVisible(1, state.Drydock.DrydockEnabled);
+        var hasListings = _lastAvailableProtos.Count + _lastUnavailableProtos.Count > 0;
 
-        // The lockout: someone else's registered card in the slot. Decided here because one console
-        // state is shared by every viewer and only the client knows which viewer it is. A voucher in
-        // the slot or an operator the drydock bars draws the same screen with its own lines, and
-        // outranks the mismatch: provisioned personnel get no garage whoever's card it is.
+        Tabs.SetTabVisible(1, state.Drydock.DrydockEnabled);
+        Tabs.SetTabVisible(0, hasListings);
+
+        if (!hasListings)
+        {
+            DrydockTabRoot.Visible = true;
+            PurchaseTabRoot.Visible = false;
+        }
+
+        NoIdPanel.Visible = !_validId;
+
         var provisioned = state.FreeListings || state.Drydock.DrydockOperatorBarred;
         var mismatch = LocalUserId != null && state.Drydock.DeedOwnerUserId is { } deedOwner && deedOwner != LocalUserId;
         LockoutPanel.Visible = provisioned || mismatch;
@@ -726,7 +727,6 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         LockoutSubtitle.Text = Loc.GetString(provisioned ? "shipyard-console-denied-subtitle" : "shipyard-console-lockout-subtitle");
         LockoutBody.Visible = !provisioned;
 
-        _lastShips = state.Drydock.StoredShips;
         _lastBerths = state.Drydock.Berths;
         _lastImportable = state.Drydock.ImportableShips; // Triad: legacy import
         _lastCaptains = state.Drydock.Captains;
@@ -749,7 +749,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         DrawRetrieveButton(); // Triad
         _offerClocks.Clear();
         _escrowRows.Clear();
-        _lastReissueShip = state.Drydock.CanReissueToCard && !state.Drydock.CarrierDrydock ? state.Drydock.ShipsOut.FirstOrDefault() : null; // Triad: carrier drydock
+        _lastReissueShips = state.Drydock.CanReissueToCard && !state.Drydock.CarrierDrydock ? state.Drydock.ShipsOut : null;
         PopulateDeedShip(state.Drydock.DeedShip, state.Drydock.StoreProgressPercent);
         // A pending reclaim lasts only while the ship is still in the lot and can still be paid for.
         _reclaiming = _lastImpounded.FirstOrDefault(s => s.ShipId == _reclaiming?.ShipId && s.Redeemable && s.Fee <= _lastBalance);
@@ -790,6 +790,16 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     /// </summary>
     private void PopulateDeedShip(DrydockDeedShipInfo? ship, int? progressPercent = null)
     {
+        _activeDeedRow = null;
+        DeedShips.RemoveAllChildren();
+
+        var deedShipRow = new DeedShipRow();
+        deedShipRow.DeedShipLabel.Visible = ship != null;
+        deedShipRow.StoreStatusLabel.Visible = false;
+        deedShipRow.ReissueButton.Visible = false;
+        deedShipRow.Visible = ship != null;
+        _activeDeedRow = deedShipRow;
+
         if (progressPercent is { } running)
         {
             if (!_store.Active)
@@ -805,45 +815,58 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         }
 
         _lastDeedShip = ship;
+        DeedShips.AddChild(deedShipRow);
 
-        // The same card serves a blank card in the slot while the operator has a ship out: the name
-        // and class of that ship, and Transfer deed. One ship out per account, so there is only ever
-        // one to draw.
-        DeedShipPanel.Visible = ship != null || _lastReissueShip != null;
-        StoreStatusLabel.Visible = false;
-        ReissueButton.Visible = ship == null && _lastReissueShip != null;
-        if (ship == null)
+        if (_lastReissueShips != null)
         {
-            if (_lastReissueShip is { } outShip)
+            foreach (var outShip in _lastReissueShips)
             {
+                // Same ship
+                if (ship != null && outShip.Name == ship.Name)
+                    continue;
+
+                var reissueRow = new DeedShipRow();
+
                 var headline = new FormattedMessage();
                 headline.AddBoldSized(outShip.Name, 14);
-                headline.AddColored(" " + Loc.GetString("shipyard-console-reissue-ship", ("class", DrydockText.Class(outShip.SizeClass))), DrydockText.Dim);
-                DeedShipLabel.SetMessage(headline);
-                ReissueButton.Disabled = false;
-            }
+                headline.AddColored(" " + Loc.GetString("shipyard-console-reissue-ship",
+                        ("class", DrydockText.Class(outShip.SizeClass))),
+                    DrydockText.Dim);
+                reissueRow.DeedShipLabel.SetMessage(headline);
 
-            return;
+                reissueRow.ReissueButton.Disabled = false;
+                reissueRow.ReissueButton.Visible = true;
+
+                reissueRow.ReissueButton.OnPressed += _ =>
+                {
+                    // Held down until the state that answers it redraws the card.
+                    reissueRow.ReissueButton.Disabled = true;
+                    OnReissueDeed?.Invoke(outShip.Ship);
+                };
+
+                DeedShips.AddChild(reissueRow);
+            }
         }
+
+        _store.InvalidateDrawn();
+
+        if (ship == null)
+            return;
 
         var deed = new FormattedMessage();
         deed.AddBoldSized(ship.Name, 14);
         deed.AddColored(" " + (ship.MinutesOut != null
             ? Loc.GetString("shipyard-console-deed-ship", ("class", DrydockText.Class(ship.SizeClass)))
             : Loc.GetString("shipyard-console-deed-ship-new", ("class", DrydockText.Class(ship.SizeClass)))), DrydockText.Dim);
-        DeedShipLabel.SetMessage(deed);
+        deedShipRow.DeedShipLabel.SetMessage(deed);
 
-        // A ship that is not docked here cannot be stored at all, which outranks there being no
-        // berth for it. A running store draws over either; a state that lands mid-store has just
-        // overwritten the indicator, so the next frame draws it again.
         var note = !ship.Docked
             ? Loc.GetString("shipyard-console-store-not-docked-note")
             : CarrierStoreNote(ship) is { } carrierNote ? carrierNote // Triad: carrier drydock
             : ship.TooLargeTiles > 0 ? Loc.GetString("shipyard-console-store-too-large-note", ("tiles", ship.TooLargeTiles), ("max", ship.MaxTiles))
             : ship.FittingBerthIds.Count == 0 ? Loc.GetString("shipyard-console-store-no-fit-button") : null;
-        StoreStatusLabel.Text = note ?? string.Empty;
-        StoreStatusLabel.Visible = note != null || _store.Active;
-        _store.InvalidateDrawn();
+        deedShipRow.StoreStatusLabel.Text = note ?? string.Empty;
+        deedShipRow.StoreStatusLabel.Visible = note != null || _store.Active;
     }
 
     /// <summary>
@@ -901,7 +924,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     private void BeginStoreFeedback()
     {
         _store.Begin();
-        StoreStatusLabel.Visible = true;
+        _activeDeedRow?.StoreStatusLabel.Visible = true;
         DrawStoreButtons();
     }
 
@@ -1257,7 +1280,6 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         }
     }
 
-    // Triad: the classes of the berths the operator's character owns outright, from the last state.
     private List<string> _ownBerthClasses = new();
 
     private DrydockBerthLimitHit BerthLimitHit(ShipSizeClass adding, ShipSizeClass? removing = null)
@@ -1266,10 +1288,6 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         return DrydockBerthLimits.Check(caps, _ownBerthClasses, adding, removing);
     }
 
-    /// <summary>
-    /// Triad: the Transfer picker, listing online captains and greying those with no berth that
-    /// fits.
-    /// </summary>
     private void OpenTransferPicker(Guid shipId, string shipName, string? shipClass, int berthId)
     {
         var items = _lastCaptains

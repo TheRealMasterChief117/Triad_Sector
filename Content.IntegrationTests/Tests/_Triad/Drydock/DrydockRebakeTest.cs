@@ -288,7 +288,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             await using var pair = await PoolManager.GetServerClient();
             var server = pair.Server;
             var (store, drydock, owner) = await Setup(pair);
-            await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await DrydockRoundTripTest.BuildShipAndStation(pair);
             // Tile (0, 0), clear of the airlock the builder anchors on tile (1, 1).

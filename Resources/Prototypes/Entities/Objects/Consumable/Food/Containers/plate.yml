@@ -55,6 +55,7 @@
   - type: Tag
     tags:
     - Trash
+  - type: KeepOnShipSaveCleanup
   - type: PhysicalComposition
     materialComposition:
       Glass: 60

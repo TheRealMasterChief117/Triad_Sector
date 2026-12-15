@@ -24,7 +24,8 @@
             <TabContainer Name="Tabs"
                     VerticalExpand="True"
                     HorizontalExpand="True">
-                <BoxContainer Orientation="Vertical"
+                <BoxContainer Name="PurchaseTabRoot"
+                        Orientation="Vertical"
                         Margin="5 0 5 0">
                     <PanelContainer VerticalExpand="False"
                             HorizontalExpand="True"
@@ -159,7 +160,7 @@
                             </GridContainer>
                         </PanelContainer>
                     </PanelContainer>
-                    <!-- Triad: removed. A hull is renamed from the drydock tab while it is stored, where the new name reaches hull and deed on the next retrieve.
+                    <!--
                         <BoxContainer Orientation="Horizontal" Margin="0 2 0 2" Name="RenameContainer" Visible="False">
                             <LineEdit Name="RenameLineEdit"
                                     PlaceHolder="Name"
@@ -171,8 +172,7 @@
                         </BoxContainer>
                         -->
                 </BoxContainer>
-                <!-- Triad: drydock tab. One row per berth; the inserted card shows its deed's ship
-                with Store, or a transferred ship with Transfer deed. Berth verbs are in the details. -->
+                <!-- Drydock tab. -->
                 <PanelContainer Name="DrydockTabRoot"
                         VerticalExpand="True"
                         HorizontalExpand="True">
@@ -210,42 +210,12 @@
                                 Modulate="#d9a441"
                                 Align="Center"
                                 Margin="0 8 0 0"/>
-                        <PanelContainer Name="DeedShipPanel"
-                                Visible="False"
-                                Margin="0 8 0 6">
-                            <PanelContainer.PanelOverride>
-                                <gfx:StyleBoxFlat BorderThickness="3" BorderColor="#333333" BackgroundColor="#333333"/>
-                            </PanelContainer.PanelOverride>
-                            <PanelContainer Margin="1 1 1 1">
-                                <PanelContainer.PanelOverride>
-                                    <gfx:StyleBoxFlat BorderThickness="3" BorderColor="#636363" BackgroundColor="#141414"/>
-                                </PanelContainer.PanelOverride>
-                                <BoxContainer Orientation="Horizontal"
-                                        Margin="10 6"
-                                        VerticalAlignment="Center">
-                                    <RichTextLabel Name="DeedShipLabel"
-                                            HorizontalExpand="True"
-                                            VerticalAlignment="Center"/>
-                                    <!-- Store sits on each free berth's row. This says why those buttons are greyed,
-                                    and how far along a store is. -->
-                                    <Label Name="StoreStatusLabel"
-                                            Visible="False"
-                                            Modulate="#d9a441"
-                                            VerticalAlignment="Center"
-                                            Margin="12 0 0 0"/>
-                                    <!-- For a card with no deed while the operator has a ship out: moves that ship's
-                                    deed onto the card, wherever the ship is. -->
-                                    <Button Name="ReissueButton"
-                                            Visible="False"
-                                            StyleClasses="ButtonSquare"
-                                            MinWidth="130"
-                                            Text="{Loc 'shipyard-console-reissue-button'}"
-                                            ToolTip="{Loc 'shipyard-console-reissue-tooltip'}"/>
-                                </BoxContainer>
-                            </PanelContainer>
-                        </PanelContainer>
 
-                        <!-- One card per ship of the operator's in the impound lot, built by PopulateImpounds. -->
+                        <!-- One card per ship -->
+                        <BoxContainer Name="DeedShips"
+                                      Orientation="Vertical" />
+
+                        <!-- One card per ship of the operator's in the impound lot. -->
                         <BoxContainer Name="Impounds"
                                 Orientation="Vertical"/>
 
@@ -372,7 +342,32 @@
                                     Visible="False"/>
                         </BoxContainer>
                     </BoxContainer>
-                    <!-- Triad: this just shows whenever a criteria is met -->
+                    <!-- No ID panel -->
+                    <PanelContainer Name="NoIdPanel"
+                                    Visible="False"
+                                    MouseFilter="Stop"
+                                    VerticalExpand="True"
+                                    HorizontalExpand="True">
+                        <PanelContainer.PanelOverride>
+                            <gfx:StyleBoxFlat BackgroundColor="#272727" />
+                        </PanelContainer.PanelOverride>
+                        <PanelContainer Name="NoIdStripes"
+                                        VerticalExpand="True"
+                                        HorizontalExpand="True" />
+                        <BoxContainer Orientation="Vertical"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center">
+                            <Label  Name="NoIdTitle"
+                                    Text="{Loc 'shipyard-console-no-id-title'}"
+                                    Modulate="#acacac"
+                                    Align="Center"/>
+                            <Label  Text="{Loc 'shipyard-console-no-id-body'}"
+                                    Modulate="#818181"
+                                    Align="Center"
+                                    Margin="0 6 0 0"/>
+                        </BoxContainer>
+                    </PanelContainer>
+                    <!-- this just shows whenever a criteria is met -->
                     <PanelContainer Name="LockoutPanel"
                             Visible="False"
                             MouseFilter="Stop"

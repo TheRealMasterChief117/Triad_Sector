@@ -85,7 +85,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             // A store needs a berth on the operator's account; the console is not where berths
             // are bought, so grant one.
-            await server.ResolveDependency<DrydockStore>().AddBerth(session.UserId.UserId, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(session.UserId.UserId, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, stationGrid, ship, console, consoleComp, card, operatorEnt) = await BuildConsoleAndShip(pair, session.UserId);
 
@@ -532,7 +532,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             // A store needs a berth on the operator's account; the console is not where berths
             // are bought, so grant one.
-            await server.ResolveDependency<DrydockStore>().AddBerth(session.UserId.UserId, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(session.UserId.UserId, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (_, _, _, console, consoleComp, card, operatorEnt) = await BuildConsoleAndShip(pair, session.UserId);
 
@@ -617,7 +617,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             // A store needs a berth on the operator's account; the console is not where berths
             // are bought, so grant one.
-            await store.AddBerth(session.UserId.UserId, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(session.UserId.UserId, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             // The ship belongs to somebody who is not at the console.
             var absentOwner = new Robust.Shared.Network.NetUserId(Guid.NewGuid());
@@ -698,8 +698,8 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             var stranger = Guid.NewGuid();
             var theirs = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(server.ResolveDependency<IServerDbManager>(), stranger);
-            await store.AddBerth(stranger, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
-            await store.AddBerth(stranger, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(stranger, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(stranger, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
             await store.FileRevision(new DrydockRevisionRequest
             {
                 ShipGuid = theirs,
@@ -972,7 +972,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             var stranger = Guid.NewGuid();
             var theirs = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(server.ResolveDependency<IServerDbManager>(), stranger);
-            await store.AddBerth(stranger, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(stranger, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
             await store.FileRevision(new DrydockRevisionRequest
             {
                 ShipGuid = theirs,
@@ -1306,7 +1306,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             await server.WaitAssertion(() => before = entMan.GetComponent<BankAccountComponent>(operatorEnt).Balance);
 
             // A refused reclaim gives the money back: the berth named has a ship in it.
-            var occupied = await store.AddBerth(me, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            var occupied = await store.AddBerth(me, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
             var squatter = Guid.NewGuid();
             var squat = await store.FileRevision(Revision(squatter, me, "Pelican", appraisal: 1000, berthId: occupied), new byte[] { 1 }, 3);
             Assert.That(squat.BerthId, Is.EqualTo(occupied), "Control: the berth about to be named is taken.");
@@ -1360,7 +1360,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             var stranger = Guid.NewGuid();
             var theirs = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(server.ResolveDependency<IServerDbManager>(), stranger);
-            await store.AddBerth(stranger, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(stranger, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
             await store.FileRevision(Revision(theirs, stranger, "NotYours", appraisal: 1000), new byte[] { 1 }, 3);
             Assert.That((await store.TryImpoundStored(theirs, new DrydockImpound(50, "left out", Redeemable: true, ActorUserId: admin), null)).Outcome,
                 Is.EqualTo(DrydockBerthResult.Success));
@@ -1912,7 +1912,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             // A store needs a berth on the operator's account; the console is not where berths
             // are bought, so grant one.
-            await server.ResolveDependency<DrydockStore>().AddBerth(session.UserId.UserId, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(session.UserId.UserId, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             EntityUid station = default;
             EntityUid ship = default;

@@ -120,6 +120,7 @@ public sealed partial class DrydockSystem : EntitySystem
         typeof(PowerSupplierComponent),
         typeof(GasCanisterComponent),
         typeof(SafetyDepositStoredComponent),
+        typeof(KeepOnShipSaveCleanupComponent)
     };
 
     private static readonly SerializationOptions DrydockSerializationOptions = SerializationOptions.Default with

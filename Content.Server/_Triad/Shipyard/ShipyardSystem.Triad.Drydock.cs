@@ -68,10 +68,6 @@ public sealed partial class ShipyardSystem
         return DrydockVesselBerths.BerthPrice(_prototypeManager, sizeClass);
     }
 
-    /// <summary>
-    /// The berth class a new ship comes with: from drydockVesselClass, or the grid's measured
-    /// class. False if neither is known.
-    /// </summary>
     public bool TryGetPurchaseBerthClass(string? vesselId, EntityUid grid, out ShipSizeClass sizeClass)
     {
         if (!string.IsNullOrEmpty(vesselId) && DrydockVesselBerths.TryGetClass(_prototypeManager, vesselId, out sizeClass))
@@ -174,8 +170,6 @@ public sealed partial class ShipyardSystem
         if (!TryComp<ShipOwnershipComponent>(ev.Shuttle, out var ownership))
             return;
 
-        // A vessel issued on a voucher, or one its faction has blacklisted from saving, can never
-        // be stored, so it brings no berth with it. Faction crews are not drydock customers.
         if (TryComp<ShuttleDeedComponent>(ev.Shuttle, out var deed) && deed.PurchasedWithVoucher
             || HasComp<ShipSavingBlacklistComponent>(ev.Shuttle))
         {
@@ -230,9 +224,13 @@ public sealed partial class ShipyardSystem
             }
             else if (!TerminatingOrDeleted(purchaser))
             {
-                ReportConsoleInfo(purchaser, paid > 0
-                    ? Loc.GetString("drydock-purchase-berth-added-paid", ("price", BankSystemExtensions.ToSpesoString(paid)))
-                    : Loc.GetString("drydock-purchase-berth-added"));
+                var sizeText = sizeClass.ToString();
+                var info = paid > 0
+                    ? Loc.GetString("drydock-purchase-berth-added-paid",
+                        ("price", BankSystemExtensions.ToSpesoString(paid)), ("size", sizeText))
+                    : Loc.GetString("drydock-purchase-berth-added", ("size", sizeText));
+
+                ReportConsoleInfo(purchaser, info);
             }
         }
         catch (Exception e)
@@ -840,7 +838,6 @@ public sealed partial class ShipyardSystem
         return TryComp<VesselComponent>(grid, out var vessel) ? vessel.VesselId.Id : null;
     }
 
-    /// <summary>The vessel's class from drydockVesselClass, or null.</summary>
     private ShipSizeClass? CataloguedClass(string? vesselId)
     {
         return !string.IsNullOrEmpty(vesselId) && DrydockVesselBerths.TryGetClass(_prototypeManager, vesselId, out var sizeClass)

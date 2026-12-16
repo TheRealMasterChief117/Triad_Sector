@@ -78,23 +78,6 @@ public sealed partial class DrydockSystem
         return TryStoreShip(gridUid, ownerUserId, roundId, berthId: null, stationUid, onProgress, terms, inline, ownerUid: ownerUid);
     }
 
-    /// <summary>
-    /// Clears what <see cref="HasHazardAboard"/> refuses for, so the gate that follows has nothing
-    /// left to find. Each of the four gets the treatment its reason for blocking calls for, and
-    /// those are not the same treatment.
-    ///
-    /// <para>An armed nuke, a singularity and an anomaly ARE the hazard, so they go. An anomaly's own
-    /// shutdown ends it without dropping a core, so nothing is left behind to take its place.
-    /// <c>ActiveTimerTriggerComponent</c> is not a hazard component at all: the trigger system adds
-    /// it to anything with a running countdown, so deleting every carrier would take innocuous
-    /// hardware with it. The narrow reason a countdown blocks is that it is an ordinary data field
-    /// which would resume on thaw, so removing the component cancels the countdown and keeps the
-    /// object.</para>
-    ///
-    /// <para>Deleted rather than queued, because the gate this exists to satisfy runs in the same
-    /// tick and a queued deletion is still there when it looks. Collected before acting, because
-    /// deleting inside an <c>AllEntityQuery</c> walk mutates what is being walked.</para>
-    /// </summary>
     private void PurgeHazardsAboard(EntityUid gridUid)
     {
         var doomed = new List<EntityUid>();
@@ -113,9 +96,7 @@ public sealed partial class DrydockSystem
     }
 
     /// <summary>
-    /// Moves every mind off the hull, so the gate that follows has nobody left to refuse for. A mind
-    /// must never reach the document, and an impound cannot answer "somebody is aboard" with "then
-    /// not today", so it answers it by emptying the ship.
+    /// Moves every mind off the given hull from the store context
     /// </summary>
     /// <returns>How many were moved, for the log line and the audit reason.</returns>
     private int EvictOrganicsAboard(DrydockStoreContext ctx)

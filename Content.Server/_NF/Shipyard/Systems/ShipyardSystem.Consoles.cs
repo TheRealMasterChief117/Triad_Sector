@@ -962,6 +962,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         };
 
         _ui.SetUiState(uid, uiKey, newState);
+        SendDrydockToViewers(uid, uiKey); // Triad
     }
 
     #region Deed Assignment

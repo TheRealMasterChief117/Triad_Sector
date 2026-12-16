@@ -100,8 +100,8 @@ public sealed partial class ShipyardSystem
 
     /// <summary>
     /// Refuses a purchase if the bundled berth would break the character's class limit, using the
-    /// console's cached berths. A cache read for someone else refuses nothing; the berth grant
-    /// checks again.
+    /// player's cached berths. A missing or stale cache refuses nothing; the berth grant checks
+    /// again.
     /// </summary>
     internal bool RefuseFullBerthClass(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, VesselPrototype vessel, EntityUid grid)
     {
@@ -109,12 +109,13 @@ public sealed partial class ShipyardSystem
             || vessel.AddComponents.ContainsKey(Factory.GetComponentName<ShipSavingBlacklistComponent>())
             || !TryGetPurchaseBerthClass(vessel.ID, grid, out var sizeClass)
             || !TryGetOperatorAccount(player, out var account)
-            || component.CachedDrydockFor != (account, _drydock.CharacterOf(player)))
+            || !component.DrydockViewers.TryGetValue(player, out var viewer)
+            || viewer.For != (account, _drydock.CharacterOf(player)))
         {
             return false;
         }
 
-        var hit = DrydockBerthLimits.Check(DrydockCaps(), component.CachedDrydock.OwnBerthClasses, sizeClass);
+        var hit = DrydockBerthLimits.Check(DrydockCaps(), viewer.Tab.OwnBerthClasses, sizeClass);
         if (hit != DrydockBerthLimitHit.Class)
             return false;
 
@@ -442,12 +443,16 @@ public sealed partial class ShipyardSystem
         // built into locals and swapped in at the end, so the cache is only ever replaced by a
         // complete set and an early return leaves the last good one standing.
         //
+        // The cache is the player's own, and a refresh that a newer one overtook drops its result.
+        var viewer = DrydockViewerOf(component, player);
+        var generation = ++viewer.Generation;
+
         // No card, no account to list against: the drydock tab is per-operator, and an empty list
         // is the honest answer rather than everything the console has ever seen.
         if (component.TargetIdSlot.ContainerSlot?.ContainedEntity is not { Valid: true } targetId
             || !TryComp<ActorComponent>(player, out var actor))
         {
-            component.CachedDrydock = component.CachedDrydock with
+            viewer.Tab = viewer.Tab with
             {
                 StoredShips = new(),
                 Berths = new(),
@@ -458,8 +463,8 @@ public sealed partial class ShipyardSystem
                 OwnBerthClasses = new(),
                 CarrierShips = new(),
             };
-            component.CachedDrydockFor = null;
-            CacheDrydockAccess(component, player, null);
+            viewer.For = null;
+            CacheDrydockAccess(component, viewer, player, null);
             RefreshDrydockUi(uid, component, player, uiKey);
             return;
         }
@@ -498,8 +503,8 @@ public sealed partial class ShipyardSystem
         var freeClasses = await freeClassesTask;
         var names = await namesTask;
 
-        // The console or the operator may have gone during the reads.
-        if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
+        // The console or the operator may have gone during the reads, or a newer refresh started.
+        if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player) || !IsCurrentDrydockRefresh(component, player, viewer, generation))
             return;
 
         // Every hull the account has, including the ones that are out: the tab warns when an
@@ -638,7 +643,7 @@ public sealed partial class ShipyardSystem
 
         // Everything is read; swap the whole set in at once. Nothing above this line has touched
         // what the console is currently showing.
-        component.CachedDrydock = component.CachedDrydock with
+        viewer.Tab = viewer.Tab with
         {
             StoredShips = storedShips,
             Berths = berthInfos,
@@ -652,18 +657,47 @@ public sealed partial class ShipyardSystem
                 : new(),
         };
 
-        component.CachedDrydockFor = (owner, character);
-        CacheDrydockAccess(component, player, targetId);
+        viewer.For = (owner, character);
+        CacheDrydockAccess(component, viewer, player, targetId);
         RefreshDrydockUi(uid, component, player, uiKey);
+    }
+
+    /// <summary>The player's drydock cache at this console, made if it has none.</summary>
+    internal DrydockViewer DrydockViewerOf(ShipyardConsoleComponent component, EntityUid player)
+    {
+        if (!component.DrydockViewers.TryGetValue(player, out var viewer))
+        {
+            viewer = new DrydockViewer();
+            component.DrydockViewers[player] = viewer;
+        }
+
+        return viewer;
+    }
+
+    /// <summary>The player's drydock tab at this console, or an empty one.</summary>
+    internal DrydockTabState ViewerDrydock(ShipyardConsoleComponent component, EntityUid player)
+    {
+        return component.DrydockViewers.TryGetValue(player, out var viewer) ? viewer.Tab : DrydockTabState.Empty;
+    }
+
+    private static bool IsCurrentDrydockRefresh(ShipyardConsoleComponent component, EntityUid player, DrydockViewer viewer, int generation)
+    {
+        return component.DrydockViewers.TryGetValue(player, out var current) && current == viewer && current.Generation == generation;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnConsoleUIClosed(EntityUid uid, ShipyardConsoleComponent component, BoundUIClosedEvent args)
+    {
+        component.DrydockViewers.Remove(args.Actor);
     }
 
     /// <summary>
     /// Caches the operator's access: barred or not, ships out, and whether the inserted card can
     /// take a deed.
     /// </summary>
-    private void CacheDrydockAccess(ShipyardConsoleComponent component, EntityUid player, EntityUid? targetId)
+    private void CacheDrydockAccess(ShipyardConsoleComponent component, DrydockViewer viewer, EntityUid player, EntityUid? targetId)
     {
-        component.CachedDrydock = component.CachedDrydock with
+        viewer.Tab = viewer.Tab with
         {
             DrydockOperatorBarred = DrydockBarsOperator(player, component),
             ShipsOut = TryGetOperatorAccount(player, out var account)
@@ -1178,8 +1212,11 @@ public sealed partial class ShipyardSystem
         }
     }
 
-    /// <summary>Builds the drydock tab state from the console's caches.</summary>
-    internal DrydockTabState BuildDrydockState(EntityUid uid)
+    /// <summary>
+    /// Builds the drydock tab state. Without a viewer it holds only what the console shows anyone,
+    /// for the shared UI state; with one it adds that player's cached data.
+    /// </summary>
+    internal DrydockTabState BuildDrydockState(EntityUid uid, EntityUid? viewerUid = null)
     {
         // The same floor the offer itself applies, so the prompt never promises less than an offer gets.
         var offerMinutes = (int)Math.Ceiling(Math.Max(60, _configManager.GetCVar(TriadCCVars.DrydockTransferOfferSeconds)) / 60.0);
@@ -1190,8 +1227,11 @@ public sealed partial class ShipyardSystem
             return DrydockTabState.Empty with { DrydockEnabled = enabled, BerthPrices = prices, TransferOfferMinutes = offerMinutes };
 
         var carrier = CarrierRulesFor(uid);
+        DrydockViewer? viewer = null;
+        if (viewerUid is { } viewerEnt)
+            console.DrydockViewers.TryGetValue(viewerEnt, out viewer);
 
-        return console.CachedDrydock with
+        return (viewer?.Tab ?? DrydockTabState.Empty) with
         {
             CarrierDrydock = carrier != null,
             CarrierMaxClass = carrier?.MaxShip.ToString(),
@@ -1205,10 +1245,11 @@ public sealed partial class ShipyardSystem
             BerthPrices = prices,
             DeedOwnerUserId = DeedOwnerAccount(console),
             TransferOfferMinutes = offerMinutes,
-            ImportableShips = console.CachedImportables,
+            ImportableShips = viewer?.Importables ?? new(),
             ImportEnabled = enabled && carrier == null && _configManager.GetCVar(TriadCCVars.DrydockImportEnabled),
-            DeedSale = DeedSaleFor(console.TargetIdSlot.ContainerSlot?.ContainedEntity, console.CachedDrydock.DeedShip),
-            RetrieveCooldownSecondsLeft = CachedRetrieveCooldownSecondsLeft(console.CachedDrydockFor?.Account),
+            DeedSale = DeedSaleFor(console.TargetIdSlot.ContainerSlot?.ContainedEntity, viewer?.Tab.DeedShip),
+            RetrieveCooldownSecondsLeft = CachedRetrieveCooldownSecondsLeft(viewer?.For?.Account),
+            StoreProgressPercent = console.DrydockProgressPercent,
         };
     }
 
@@ -1250,7 +1291,7 @@ public sealed partial class ShipyardSystem
     /// <summary>Refuses a footer sale the console wouldn't offer.</summary>
     internal bool RefuseFooterSale(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, EntityUid card)
     {
-        if (DeedSaleFor(card, component.CachedDrydock.DeedShip) != ShipyardDeedSale.StoreFirst)
+        if (DeedSaleFor(card, ViewerDrydock(component, player).DeedShip) != ShipyardDeedSale.StoreFirst)
             return false;
 
         DenyWithReason(player, uid, component, DrydockError(DrydockConsoleVerb.Sell, "drydock-error-sell-store-first"));
@@ -1351,6 +1392,24 @@ public sealed partial class ShipyardSystem
             targetId,
             uiKey,
             HasComp<ShipyardVoucherComponent>(targetId));
+    }
+
+    /// <summary>
+    /// Sends each player with the console open their own drydock tab and balance. Called after
+    /// every shared state publish, since the card and deed parts of the tab change with it.
+    /// </summary>
+    internal void SendDrydockToViewers(EntityUid uid, ShipyardConsoleUiKey uiKey)
+    {
+        if (!TryComp<ShipyardConsoleComponent>(uid, out var console))
+            return;
+
+        foreach (var actor in _ui.GetActors(uid, uiKey))
+        {
+            if (!console.DrydockViewers.ContainsKey(actor) || !TryComp<BankAccountComponent>(actor, out var bank))
+                continue;
+
+            _ui.ServerSendUiMessage(uid, uiKey, new ShipyardConsoleDrydockViewerMessage(BuildDrydockState(uid, actor), bank.Balance), actor);
+        }
     }
 
     // ---------------------------------------------------------------- Store and retrieve
@@ -2736,7 +2795,7 @@ public sealed partial class ShipyardSystem
         if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
             return;
 
-        component.CachedDrydock = component.CachedDrydock with { StoreProgressPercent = percent };
+        component.DrydockProgressPercent = percent;
 
         _ui.ServerSendUiMessage(uid, uiKey, new ShipyardConsoleDrydockProgressMessage(kind, percent), player);
     }
@@ -2747,7 +2806,7 @@ public sealed partial class ShipyardSystem
         if (TerminatingOrDeleted(uid))
             return;
 
-        component.CachedDrydock = component.CachedDrydock with { StoreProgressPercent = null };
+        component.DrydockProgressPercent = null;
     }
 
     /// <summary>

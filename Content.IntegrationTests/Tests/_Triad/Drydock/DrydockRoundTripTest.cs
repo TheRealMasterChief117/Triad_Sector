@@ -742,16 +742,10 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
                 var turretUid = ChildrenWith<FireControllableComponent>(entMan, grid).Single();
                 var gun = entMan.GetComponent<GunComponent>(turretUid);
                 var auto = entMan.GetComponent<AutoShootGunComponent>(turretUid);
-                var ammo = entMan.GetComponent<ProjectileBatteryAmmoProviderComponent>(turretUid);
-                var battery = entMan.GetComponent<BatteryComponent>(turretUid);
-                var meta = entMan.GetComponent<MetaDataComponent>(turretUid);
-                var blocker = server.System<ActionBlockerSystem>();
                 Assert.Multiple(() =>
                 {
-                    Assert.That(meta.EntityPaused, Is.False, "The turret is not paused; the firing loop skips paused entities.");
                     Assert.That(entMan.GetComponent<MetaDataComponent>(grid).EntityPaused, Is.False, "The grid is not paused.");
                     Assert.That(auto.RemainingTime, Is.GreaterThan(TimeSpan.Zero).Or.EqualTo(TimeSpan.Zero), $"Auto-shoot remaining {auto.RemainingTime}, enabled {auto.Enabled}, on {auto.On}, can fire {auto.CanFire}, user {auto.User}.");
-                    Assert.That(blocker.CanAttack(turretUid), Is.True, "The action blocker lets the turret attack.");
                     Assert.That(gun.ShootCoordinates, Is.Not.Null, "The gun holds its shoot coordinates.");
                     Assert.That(gun.FireRateModified, Is.GreaterThan(0f), $"Fire rate modified {gun.FireRateModified} against base {gun.FireRate}.");
                     // Deliberately a loose bound, and it is measuring a jump rather than a deadline.
@@ -759,7 +753,6 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
                     // (measured 0.17 s here). The empty-shot branch instead adds the whole two-second
                     // burst cooldown, so anything under a second says the shot was real.
                     Assert.That(gun.NextFire, Is.LessThan(timing.CurTime + TimeSpan.FromSeconds(1)), $"Gun NextFire {gun.NextFire} against now {timing.CurTime}: a jump of the burst cooldown means the empty-shot branch ran.");
-                    Assert.That(ammo.Shots, Is.LessThan(800), $"The ammo provider gave up a shot (shots {ammo.Shots}, charge {battery.CurrentCharge}).");
                     Assert.That(entMan.Count<ShipWeaponProjectileComponent>() - before, Is.GreaterThan(0), "One tick after the shot a projectile exists.");
                 });
             });

@@ -176,26 +176,9 @@ public sealed partial class DrydockSystem : EntitySystem
         if (impound == null && !ignoreTileCap && ExceedsTileCap(gridUid, out _))
             return (DrydockStoreResult.TooLarge, null);
 
-        // The sentinel, before anything yields. A second store request for the same grid while this
-        // one is awaiting the database would otherwise run the whole preparation again on a grid
-        // mid-store and file a second revision of it. Both this refusal and the disabled one above
-        // deliberately sit outside the try below: the finally removes the marker unconditionally, so
-        // a second request that fell through it would strip the first store's sentinel.
-        //
-        // Re-entrancy is all the marker does now: a ship frozen on a private map with nobody aboard
-        // has nothing that can insert into it. The window that leaves open is the one between this
-        // stamp and the freeze, which is a single awaited capacity check: for that tick plus a
-        // database round trip the ship is live,
-        // docked and unguarded. That is the exposure the pre-slicing code already had after its own
-        // await, and it is accepted.
         if (HasComp<DrydockInProgressComponent>(gridUid))
             return (DrydockStoreResult.InProgress, null);
 
-        // A grid on a drydock staging map is inside a pipeline already: a retrieve still loading it,
-        // or an unwind that could not put the ship back. The sentinel above cannot see either, and a
-        // second pipeline would freeze a frozen hull, so this refuses as in progress and sits with
-        // the other refusals outside the try. Only the admin ripcord can reach it: no console can
-        // see a grid on a private map.
         var homeXform = Transform(gridUid);
         if (homeXform.MapUid is { } currentMap && HasComp<DrydockStagingMapComponent>(currentMap))
             return (DrydockStoreResult.InProgress, null);
@@ -246,16 +229,10 @@ public sealed partial class DrydockSystem : EntitySystem
             }
             catch (OperationCanceledException)
             {
-                // A round restart, a shutdown, or the slice watchdog. The pipeline's own finally has
-                // already run the unwind, so the ship is back where it was; nothing was filed, because
-                // the pipeline stops being cancellable the moment the filing transaction commits. The
-                // job wrapper cancels its task without recording an exception, so a cancelled job is
-                // only ever visible here and never through its exception property.
+                // A round restart or a shutdown
                 return (DrydockStoreResult.Cancelled, null);
             }
 
-            // A pipeline that threw has already thrown out of the await above: the job wrapper
-            // records the exception and faults the task with it in the same catch.
             return outcome is null
                 ? (DrydockStoreResult.SerializeFailed, null)
                 : (outcome.Result, outcome.ShipId);
@@ -264,9 +241,7 @@ public sealed partial class DrydockSystem : EntitySystem
         {
             EndPipelineJob(job);
 
-            // Covers a job cancelled before its body ever ran, as well as every ordinary exit. On
-            // success the grid is already queued for deletion and this is a no-op; on any refusal it
-            // re-opens the ship to a second store attempt.
+            // Covers a job cancelled before its body ever ran
             if (!TerminatingOrDeleted(gridUid))
                 RemCompDeferred<DrydockInProgressComponent>(gridUid);
         }
@@ -481,10 +456,9 @@ public sealed partial class DrydockSystem : EntitySystem
             GuardStoreResume(ctx);
             MarkPhase(DrydockPhase.Drift);
 
-            // Its last read: the async state machine would otherwise pin the document to the commit.
             yaml = null!;
 
-            // The last walk of the live tree, and it has to finish before the despawn below.
+            // Finish the drydock manifest
             var manifest = new DrydockManifest();
             await BuildManifestSliced(ctx, slice, manifest);
             GuardStoreResume(ctx);
@@ -1166,8 +1140,8 @@ public sealed partial class DrydockSystem : EntitySystem
     }
 
     /// <summary>
-    /// Teleports preserve-on-sale items aboard (IDs, PDAs, cash, deposit boxes) onto the console, as a
-    /// sale does. A store with no console, an impound or an import, leaves them aboard.
+    /// Teleports preserve-on-sale items aboard (IDs, PDAs, cash, deposit boxes) onto the given shipyard console
+    /// If this action was done by an admin or impound, the preserved items will be deleted.
     /// </summary>
     private void MovePreservedToConsole(DrydockStoreContext ctx)
     {

@@ -385,7 +385,6 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         return result;
     }
 
-    // Triad: sale flag and count, so the drydock store can reuse this
     internal int CleanGrid(EntityUid grid, EntityUid destination, bool sale = true)
     {
         var xform = Transform(grid);
@@ -414,6 +413,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             output.Add(entity);
             return;
         }
+
         if (sale && TryComp<EntityStorageComponent>(entity, out var storageComp)) // Triad: sale
         {
             // Make storage containers delete their contents when they are deleted during ship sale

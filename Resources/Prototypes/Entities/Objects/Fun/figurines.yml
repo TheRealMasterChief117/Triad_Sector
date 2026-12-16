@@ -19,6 +19,7 @@
     - Figurine
   - type: UseDelay
     delay: 10
+  - type: KeepOnShipSaveCleanup
   - type: TriggerOnActivate
   - type: TriggerOnSignal
   - type: Speech

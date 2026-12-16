@@ -307,14 +307,24 @@ public sealed partial class ShipyardSystem
         var sizeClass = _drydockSizes.GetSizeClass((grid, mapGrid));
         var character = _drydock.CharacterOf(player);
 
-        // The hull brings a granted berth of its own class, unless that would break the character's
-        // berth limits; then it files into a free berth the character already has, if one fits.
-        DrydockBerthResult grant;
-        int? berthId;
+        // A free berth the character already has comes first; the store picks it. Only with none
+        // that fits does the hull bring a granted berth of its own class, within the berth limits.
+        var grant = DrydockBerthResult.Success;
+        int? berthId = null;
+        var reused = false;
         try
         {
-            (grant, berthId) = await _drydockStore.TryAddBerth(
-                operatorAccount, character, sizeClass, DrydockBerthKind.Granted, 0, operatorAccount, DrydockRoundId, DrydockCaps());
+            var hullClass = sizeClass.ToString();
+            var slots = await _drydockStore.GetBerths(operatorAccount);
+            reused = FittingFreeBerths(
+                slots.Where(s => s.Berth.CharacterIndex == null || character == null || s.Berth.CharacterIndex == character).ToList(),
+                hullClass).Count > 0;
+
+            if (!reused)
+            {
+                (grant, berthId) = await _drydockStore.TryAddBerth(
+                    operatorAccount, character, sizeClass, DrydockBerthKind.Granted, 0, operatorAccount, DrydockRoundId, DrydockCaps());
+            }
         }
         catch (Exception e)
         {
@@ -323,7 +333,7 @@ public sealed partial class ShipyardSystem
             return Refuse(uid, component, player, DrydockError(DrydockConsoleVerb.BerthGrant, "drydock-error-berth-grant-failed"));
         }
 
-        var granted = grant == DrydockBerthResult.Success;
+        var granted = !reused && grant == DrydockBerthResult.Success;
 
         // A loaded file's permits have no live owner: the owner uid and mind are session-local and
         // never written, so the store's purge would take every one of them. This claims the ones
@@ -346,7 +356,7 @@ public sealed partial class ShipyardSystem
                 return false;
 
             // Nowhere to reuse either: the limit is the reason, not the empty garage.
-            if (!granted && result.Result is DrydockStoreResult.NoBerth or DrydockStoreResult.BerthTooSmall)
+            if (!granted && !reused && result.Result is DrydockStoreResult.NoBerth or DrydockStoreResult.BerthTooSmall)
             {
                 var hit = grant == DrydockBerthResult.BerthClassLimit ? DrydockBerthLimitHit.Class : DrydockBerthLimitHit.Total;
                 return await RefuseAsync(uid, component, player, uiKey, DrydockLimitText(DrydockConsoleVerb.BerthGrant, hit, sizeClass));

@@ -29,17 +29,35 @@ public sealed partial class ShipyardConsoleComponent
     [DataField]
     public SoundSpecifier TaxReportPrintSound = new SoundPathSpecifier("/Audio/Machines/printer.ogg");
 
-    /// <summary>Drydock tab state for whoever is using this console.</summary>
-    public DrydockTabState CachedDrydock = DrydockTabState.Empty;
+    /// <summary>
+    /// Drydock data per player with the console open. Sent only to that player, never in the
+    /// shared UI state, so viewers never see each other's berths or imports.
+    /// </summary>
+    public Dictionary<EntityUid, DrydockViewer> DrydockViewers = new();
+
+    /// <summary>Progress of the store or retrieve running here, or null.</summary>
+    public int? DrydockProgressPercent;
 
     /// <summary>
-    /// Account and character the cached drydock state was read for, so a purchase never checks
-    /// limits against someone else's berths.
+    /// Whether an import is running on this console. Blocks a double press from importing one save
+    /// twice.
     /// </summary>
-    public (Guid Account, int? Character)? CachedDrydockFor;
+    public bool ImportInProgress;
+}
 
-    /// <summary>Legacy saves the current operator can import.</summary>
-    public List<DrydockImportShipInfo> CachedImportables = new();
+/// <summary>One player's drydock data at a shipyard console.</summary>
+public sealed class DrydockViewer
+{
+    public DrydockTabState Tab = DrydockTabState.Empty;
+
+    /// <summary>
+    /// Account and character the tab was read for, so a purchase never checks limits against a
+    /// stale read.
+    /// </summary>
+    public (Guid Account, int? Character)? For;
+
+    /// <summary>Legacy saves this player can import.</summary>
+    public List<DrydockImportShipInfo> Importables = new();
 
     /// <summary>
     /// The saves behind the import list, keyed by the client's file id. An import must name one of
@@ -47,14 +65,9 @@ public sealed partial class ShipyardConsoleComponent
     /// </summary>
     public Dictionary<string, Events.DrydockImportCandidate> OfferedImports = new();
 
-    /// <summary>
-    /// Account the import list was built for, so the next player at the console can't use it.
-    /// </summary>
+    /// <summary>Account the import list was built for.</summary>
     public Guid? ImportOfferAccount;
 
-    /// <summary>
-    /// Whether an import is running on this console. Blocks a double press from importing one save
-    /// twice.
-    /// </summary>
-    public bool ImportInProgress;
+    /// <summary>Bumped by every refresh, so one that finishes after a newer one is dropped.</summary>
+    public int Generation;
 }

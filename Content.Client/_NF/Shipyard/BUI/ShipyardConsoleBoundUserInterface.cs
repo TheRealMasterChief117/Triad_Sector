@@ -124,13 +124,24 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
         _menu.PopulateEngines(availablePrototypes, unavailablePrototypes);
     }
 
-    /// <summary>Triad: progress updates for a store or retrieve while it runs.</summary>
+    // Triad: the shared console state and this player's own drydock data, which arrive separately.
+    private ShipyardConsoleInterfaceState? _sharedState;
+    private ShipyardConsoleDrydockViewerMessage? _viewerState;
+
+    /// <summary>Triad: progress updates for a store or retrieve, and this player's drydock tab.</summary>
     protected override void ReceiveMessage(BoundUserInterfaceMessage message)
     {
-        if (message is not ShipyardConsoleDrydockProgressMessage progress)
-            return;
-
-        _menu?.SetDrydockProgress(progress.Kind, progress.Percent);
+        switch (message)
+        {
+            case ShipyardConsoleDrydockProgressMessage progress:
+                _menu?.SetDrydockProgress(progress.Kind, progress.Percent);
+                break;
+            case ShipyardConsoleDrydockViewerMessage viewer:
+                _viewerState = viewer;
+                if (_sharedState != null)
+                    ApplyState(_sharedState);
+                break;
+        }
     }
 
     protected override void UpdateState(BoundUserInterfaceState state)
@@ -140,11 +151,36 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
         if (state is not ShipyardConsoleInterfaceState cState)
             return;
 
-        Balance = cState.Balance;
-        ShipSellValue = cState.ShipSellValue;
-        var castState = (ShipyardConsoleInterfaceState)state;
-        Populate(castState.ShipyardPrototypes.available, castState.ShipyardPrototypes.unavailable, castState.FreeListings, castState.IsTargetIdPresent);
-        _menu?.UpdateState(castState);
+        _sharedState = cState; // Triad
+        Populate(cState.ShipyardPrototypes.available, cState.ShipyardPrototypes.unavailable, cState.FreeListings, cState.IsTargetIdPresent);
+        ApplyState(cState); // Triad
+    }
+
+    /// <summary>Triad: draws the shared state with this player's own drydock tab and balance over it.</summary>
+    private void ApplyState(ShipyardConsoleInterfaceState shared)
+    {
+        var state = shared;
+        if (_viewerState is { } viewer)
+        {
+            state = new ShipyardConsoleInterfaceState(
+                viewer.Balance,
+                shared.AccessGranted,
+                shared.ShipDeedTitle,
+                shared.ShipSellValue,
+                shared.IsTargetIdPresent,
+                shared.UiKey,
+                shared.ShipyardPrototypes,
+                shared.ShipyardName,
+                shared.FreeListings,
+                shared.SellRate)
+            {
+                Drydock = viewer.Drydock,
+            };
+        }
+
+        Balance = state.Balance;
+        ShipSellValue = state.ShipSellValue;
+        _menu?.UpdateState(state);
     }
 
     private void ApproveOrder(ButtonEventArgs args)

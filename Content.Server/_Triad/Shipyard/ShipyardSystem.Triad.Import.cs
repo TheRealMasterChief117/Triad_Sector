@@ -43,9 +43,10 @@ public sealed partial class ShipyardSystem
         if (args.Actor is not { Valid: true } player)
             return;
 
-        component.CachedImportables = new();
-        component.OfferedImports = new();
-        component.ImportOfferAccount = null;
+        var viewer = DrydockViewerOf(component, player);
+        viewer.Importables = new();
+        viewer.OfferedImports = new();
+        viewer.ImportOfferAccount = null;
 
         if (!_configManager.GetCVar(TriadCCVars.DrydockEnabled)
             || !_configManager.GetCVar(TriadCCVars.DrydockImportEnabled))
@@ -111,12 +112,16 @@ public sealed partial class ShipyardSystem
             offered.Add(new DrydockImportShipInfo(candidate.FileId, candidate.Name, candidate.Appraisal));
         }
 
-        if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
+        // Dropped if the player closed the console meanwhile; the next open sends a fresh manifest.
+        if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player)
+            || !component.DrydockViewers.TryGetValue(player, out var viewer))
+        {
             return;
+        }
 
-        component.CachedImportables = offered;
-        component.OfferedImports = accepted;
-        component.ImportOfferAccount = operatorAccount;
+        viewer.Importables = offered;
+        viewer.OfferedImports = accepted;
+        viewer.ImportOfferAccount = operatorAccount;
 
         RefreshDrydockUi(uid, component, player, uiKey);
     }
@@ -183,8 +188,9 @@ public sealed partial class ShipyardSystem
         // The offer is the gate: a file the server did not just list cannot be imported, and a list
         // built for another captain is not this one's to spend.
         if (string.IsNullOrWhiteSpace(fileId)
-            || component.ImportOfferAccount != operatorAccount
-            || !component.OfferedImports.TryGetValue(fileId, out var candidate))
+            || !component.DrydockViewers.TryGetValue(player, out var viewer)
+            || viewer.ImportOfferAccount != operatorAccount
+            || !viewer.OfferedImports.TryGetValue(fileId, out var candidate))
         {
             return Refuse(uid, component, player, Loc.GetString("shipyard-console-import-error-stale-offer"));
         }
@@ -413,8 +419,8 @@ public sealed partial class ShipyardSystem
         // DrydockImportUnlimited it is not, and stays offered for the next press.
         if (!unlimited)
         {
-            component.OfferedImports.Remove(fileId);
-            component.CachedImportables = component.CachedImportables.Where(i => i.FileId != fileId).ToList();
+            viewer.OfferedImports.Remove(fileId);
+            viewer.Importables = viewer.Importables.Where(i => i.FileId != fileId).ToList();
         }
 
         if (result.ShipId is { } importedId)

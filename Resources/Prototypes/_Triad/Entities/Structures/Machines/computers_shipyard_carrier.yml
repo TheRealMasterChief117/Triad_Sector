@@ -4,6 +4,8 @@
   name: carrier console
   description: Used on carrier ships to store and manage docked ships. Only compatible on Cruiser-class ships and larger.
   components:
+  - type: Computer
+    board: ShipyardCarrierComputerCircuitboard
   - type: ActivatableUI
     key: enum.ShipyardConsoleUiKey.Custom
   - type: UserInterface
@@ -26,3 +28,8 @@
   - type: DrydockCarrierConsole
   - type: ShipyardConsole
     canTransferDeed: false
+  - type: DisableToolUse
+    disableAll: false
+  - type: ShipRepairable
+    repairTime: 35
+    repairCost: 175

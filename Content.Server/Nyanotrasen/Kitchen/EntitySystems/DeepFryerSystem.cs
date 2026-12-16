@@ -272,7 +272,7 @@ public sealed partial class DeepFryerSystem : SharedDeepfryerSystem
             loc = crispinessLevels.Levels[^1].Name;
 
         if (!string.IsNullOrEmpty(loc) && ent.Comp.LifeStage < ComponentLifeStage.Stopping)
-            args.AddModifier(loc, 1, extraArgs: ("entity", ent.Owner));
+            args.AddModifier(loc);
     }
 
     /// <summary>

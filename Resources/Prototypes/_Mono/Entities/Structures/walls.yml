@@ -151,7 +151,7 @@
     resistance: 4
   - type: DrydockTaxed # Triad
     amount: 250
-    minimumThreshold: 130 # 130 walls until it starts taxing
+    minimumThreshold: 100 # 100 walls until it starts taxing
     taxId: TierThreeWall
     taxType: ArmorDensity
 
@@ -206,7 +206,7 @@
     resistance: 5
   - type: DrydockTaxed # Triad
     amount: 500
-    minimumThreshold: 80 # 80 walls until it starts taxing
+    minimumThreshold: 75 # 75 walls until it starts taxing
     taxId: TierFourWall
     taxType: ArmorDensity
 

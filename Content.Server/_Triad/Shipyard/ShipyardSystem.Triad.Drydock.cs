@@ -98,11 +98,6 @@ public sealed partial class ShipyardSystem
         return TryGetPurchaseBerthClass(vessel.ID, grid, out var sizeClass) ? DrydockBerthPrice(sizeClass) : 0;
     }
 
-    /// <summary>
-    /// Refuses a purchase if the bundled berth would break the character's class limit, using the
-    /// player's cached berths. A missing or stale cache refuses nothing; the berth grant checks
-    /// again.
-    /// </summary>
     internal bool RefuseFullBerthClass(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, VesselPrototype vessel, EntityUid grid)
     {
         if (!_configManager.GetCVar(TriadCCVars.DrydockEnabled)
@@ -436,19 +431,10 @@ public sealed partial class ShipyardSystem
     /// </summary>
     internal async Task RefreshDrydockState(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, ShipyardConsoleUiKey uiKey)
     {
-        // Triad: the caches are NOT cleared here, deliberately. Clearing at the top and refilling
-        // after five awaited reads leaves several ticks where the cached lists are empty while the
-        // tab shows them, so anything publishing in that window - an upstream RefreshState, a card
-        // going in or out, a second refresh - sends a state with no berths and no ships. Lists are
-        // built into locals and swapped in at the end, so the cache is only ever replaced by a
-        // complete set and an early return leaves the last good one standing.
-        //
-        // The cache is the player's own, and a refresh that a newer one overtook drops its result.
         var viewer = DrydockViewerOf(component, player);
         var generation = ++viewer.Generation;
 
-        // No card, no account to list against: the drydock tab is per-operator, and an empty list
-        // is the honest answer rather than everything the console has ever seen.
+        // NO ID CARD?!
         if (component.TargetIdSlot.ContainerSlot?.ContainedEntity is not { Valid: true } targetId
             || !TryComp<ActorComponent>(player, out var actor))
         {
@@ -470,10 +456,7 @@ public sealed partial class ShipyardSystem
         }
 
         var owner = actor.PlayerSession.UserId.UserId;
-        // The five reads below take only the owner and do not depend on one another, and each opens
-        // its own database context (every DrydockStore read is its own RunTriadDbCommand), so they
-        // run concurrently rather than one main-thread hop at a time. Results still land in locals
-        // and swap into the cache together at the end, same as a sequential read would.
+
         var rowsTask = _drydockStore.GetShipsByOwner(owner);
         var slotsTask = _drydockStore.GetBerths(owner);
         var offersOutTask = _drydockStore.GetPendingOffersFrom(owner);
@@ -488,10 +471,7 @@ public sealed partial class ShipyardSystem
         var appraisals = await appraisalsTask;
         var taxes = await taxesTask;
 
-        // Everyone else online, for the transfer picker, with the classes of their free berths so
-        // the picker can grey the captains with nowhere to put the ship. Read in one query, and only
-        // when the operator has a stored ship to offer: every open tab refreshes on every expiry
-        // sweep and every admin action, and a list nobody can pick from is a query per tab for nothing.
+        // Get online players for the transfer picker
         var canOffer = rows.Any(r => r.State == DrydockShipState.Stored);
         var online = canOffer ? _player.Sessions.Where(s => s.UserId.UserId != owner).ToList() : new List<ICommonSession>();
 

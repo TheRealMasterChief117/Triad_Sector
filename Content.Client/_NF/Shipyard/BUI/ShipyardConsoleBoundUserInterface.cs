@@ -124,7 +124,6 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
         _menu.PopulateEngines(availablePrototypes, unavailablePrototypes);
     }
 
-    // Triad: the shared console state and this player's own drydock data, which arrive separately.
     private ShipyardConsoleInterfaceState? _sharedState;
     private ShipyardConsoleDrydockViewerMessage? _viewerState;
 
@@ -156,7 +155,6 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
         ApplyState(cState); // Triad
     }
 
-    /// <summary>Triad: draws the shared state with this player's own drydock tab and balance over it.</summary>
     private void ApplyState(ShipyardConsoleInterfaceState shared)
     {
         var state = shared;

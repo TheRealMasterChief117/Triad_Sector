@@ -320,6 +320,8 @@ public sealed partial class DrydockSystem : EntitySystem
             if (GateOrganics(ctx, gridUid, mobQuery, xformQuery))
                 return new DrydockStoreOutcome(DrydockStoreResult.OrganicsAboard, null);
 
+            MovePreservedToConsole(ctx);
+
             EnsureComp<DrydockIdentityComponent>(gridUid).ShipId = shipId;
             MarkPhase(DrydockPhase.Gate);
 
@@ -1160,6 +1162,25 @@ public sealed partial class DrydockSystem : EntitySystem
 #pragma warning restore CS0618
             AddComp(gridUid, comp, true);
         }
+    }
+
+    /// <summary>
+    /// Teleports preserve-on-sale items aboard (IDs, PDAs, cash, deposit boxes) onto the console, as a
+    /// sale does. A store with no console, an impound or an import, leaves them aboard.
+    /// </summary>
+    private void MovePreservedToConsole(DrydockStoreContext ctx)
+    {
+        if (ctx.ConsoleUid is not { } console || TerminatingOrDeleted(console))
+            return;
+
+        var moved = _shipyard.CleanGrid(ctx.GridUid, console.Owner, sale: false);
+        if (moved == 0)
+            return;
+
+        Log.Info($"Drydock: {ctx.ShipId} store moved {moved} preserved entities to {ToPrettyString(console.Owner)}.");
+
+        if (ctx.OwnerUid is { } ownerUid)
+            _shipyard.ConsolePopup(ownerUid, Loc.GetString("shipyard-console-store-preserved-moved", ("count", moved)));
     }
 
     /// <summary>Deletes contraband aboard, contents included, unless it has a valid permit.</summary>

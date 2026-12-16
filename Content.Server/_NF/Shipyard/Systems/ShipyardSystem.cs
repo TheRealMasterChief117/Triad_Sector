@@ -385,7 +385,8 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         return result;
     }
 
-    private void CleanGrid(EntityUid grid, EntityUid destination)
+    // Triad: sale flag and count, so the drydock store can reuse this
+    internal int CleanGrid(EntityUid grid, EntityUid destination, bool sale = true)
     {
         var xform = Transform(grid);
         var enumerator = xform.ChildEnumerator;
@@ -393,7 +394,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
 
         while (enumerator.MoveNext(out var child))
         {
-            FindEntitiesToPreserve(child, ref entitiesToPreserve);
+            FindEntitiesToPreserve(child, ref entitiesToPreserve, sale); // Triad
         }
         foreach (var ent in entitiesToPreserve)
         {
@@ -401,17 +402,19 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             _transform.SetCoordinates(ent, new EntityCoordinates(destination, 0, 0));
             _transform.AttachToGridOrMap(ent);
         }
+
+        return entitiesToPreserve.Count; // Triad
     }
 
     // checks if something has the ShipyardPreserveOnSaleComponent and if it does, adds it to the list
-    private void FindEntitiesToPreserve(EntityUid entity, ref List<EntityUid> output)
+    private void FindEntitiesToPreserve(EntityUid entity, ref List<EntityUid> output, bool sale = true) // Triad: sale
     {
         if (TryComp<ShipyardSellConditionComponent>(entity, out var comp) && comp.PreserveOnSale == true)
         {
             output.Add(entity);
             return;
         }
-        if (TryComp<EntityStorageComponent>(entity, out var storageComp))
+        if (sale && TryComp<EntityStorageComponent>(entity, out var storageComp)) // Triad: sale
         {
             // Make storage containers delete their contents when they are deleted during ship sale
             storageComp.DeleteContentsOnDestruction = true;
@@ -424,7 +427,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             {
                 foreach (var ent in container.ContainedEntities)
                 {
-                    FindEntitiesToPreserve(ent, ref output);
+                    FindEntitiesToPreserve(ent, ref output, sale); // Triad
                 }
             }
         }

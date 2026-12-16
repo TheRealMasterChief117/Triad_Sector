@@ -713,10 +713,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         Tabs.SetTabVisible(0, hasListings);
 
         if (!hasListings)
-        {
-            DrydockTabRoot.Visible = true;
-            PurchaseTabRoot.Visible = false;
-        }
+            Tabs.CurrentTab = 1;
 
         NoIdPanel.Visible = !_validId;
 

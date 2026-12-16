@@ -33,7 +33,9 @@ using Content.Shared.Shuttles.Components;
 using Content.Shared.StationRecords;
 using Content.Server.StationEvents.Components;
 using Content.Server.StationRecords;
+using Content.Shared.Chat;
 using Content.Shared.Chemistry.Components.SolutionManager;
+using Content.Shared.Radio;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
@@ -1514,6 +1516,11 @@ public sealed partial class ShipyardSystem
             return result;
         }
 
+        var name = GetFullName(deed);
+        SendSaveMessage(uid, deed.ShuttleOwner!, name, component.ShipyardChannel, player, secret: false, berthId.ToString() ?? "?");
+        if (component.SecretShipyardChannel is { } secretChannel)
+            SendSaveMessage(uid, deed.ShuttleOwner!, name, secretChannel, player, secret: true);
+
         // The grid is gone, so the card deed now points at nothing. Strip it as the sell path does;
         // the ship's durable identity is the database row, not this card.
         if (!TerminatingOrDeleted(targetId))
@@ -1702,10 +1709,8 @@ public sealed partial class ShipyardSystem
         if (_station.GetOwningStation(grid) is { Valid: true } shipStation)
             EnsureCaptainStationRecord(shipStation, targetId, player);
 
-        // AI cores respawn: a stored core comes back empty and does not re-offer its ghost role.
-        // Called here rather than only from import, which is meant to be switched off once the
-        // legacy pool drains and would have taken this with it.
         _shipLoadRespawn.RespawnMarkedEntities(grid);
+        _shipyardDirection.SendShipDirectionMessage(player, grid);
 
         AddShipAccessToEntities(grid);
         EnsureComp<LinkedLifecycleGridParentComponent>(grid);
@@ -1732,6 +1737,21 @@ public sealed partial class ShipyardSystem
 
         var end = DateTime.UtcNow + TimeSpan.FromSeconds(cooldown);
         _retrieveCooldownEnds[account] = (end, DrydockRoundId ?? 0);
+    }
+
+    private void SendSaveMessage(EntityUid uid, string? player, string name, string shipyardChannel, EntityUid saver, bool secret, string berthId = "?")
+    {
+        var channel = _prototypeManager.Index<RadioChannelPrototype>(shipyardChannel);
+
+        if (secret)
+        {
+            _chat.TrySendInGameICMessage(uid, Loc.GetString("shipyard-console-leaving-secret"), InGameICChatType.Speak, true);
+        }
+        else
+        {
+            _radio.SendRadioMessage(uid, Loc.GetString("shipyard-console-saved", ("owner", player!), ("vessel", name!), ("player", saver), ("berthId", berthId)), channel, uid);
+            _chat.TrySendInGameICMessage(uid, Loc.GetString("shipyard-console-saved", ("owner", player!), ("vessel", name!), ("player", saver), ("berthId", berthId)), InGameICChatType.Speak, true);
+        }
     }
 
     // ---------------------------------------------------------------- Berths

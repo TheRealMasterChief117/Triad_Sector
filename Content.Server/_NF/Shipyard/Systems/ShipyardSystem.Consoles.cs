@@ -672,31 +672,31 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
 
     private void SendPurchaseMessage(EntityUid uid, EntityUid player, string name, string shipyardChannel, bool secret)
     {
-        // var channel = _prototypeManager.Index<RadioChannelPrototype>(shipyardChannel); // Triad: chat carries console failures only, to the player who pressed
+        var channel = _prototypeManager.Index<RadioChannelPrototype>(shipyardChannel);
 
         if (secret)
         {
-            // _chat.TrySendInGameICMessage(uid, Loc.GetString("shipyard-console-docking-secret"), InGameICChatType.Speak, true); // Triad: removed, the console no longer speaks locally
+            _chat.TrySendInGameICMessage(uid, Loc.GetString("shipyard-console-docking-secret"), InGameICChatType.Speak, true);
         }
         else
         {
-            // _radio.SendRadioMessage(uid, Loc.GetString("shipyard-console-docking", ("owner", player), ("vessel", name)), channel, uid); // Triad: chat carries console failures only, to the player who pressed
-            // _chat.TrySendInGameICMessage(uid, Loc.GetString("shipyard-console-docking", ("owner", player!), ("vessel", name)), InGameICChatType.Speak, true); // Triad: removed, the console no longer speaks locally
+            _radio.SendRadioMessage(uid, Loc.GetString("shipyard-console-docking", ("owner", player), ("vessel", name)), channel, uid);
+            _chat.TrySendInGameICMessage(uid, Loc.GetString("shipyard-console-docking", ("owner", player!), ("vessel", name)), InGameICChatType.Speak, true);
         }
     }
 
     private void SendSellMessage(EntityUid uid, string? player, string name, string shipyardChannel, EntityUid seller, bool secret)
     {
-        // var channel = _prototypeManager.Index<RadioChannelPrototype>(shipyardChannel); // Triad: chat carries console failures only, to the player who pressed
+        var channel = _prototypeManager.Index<RadioChannelPrototype>(shipyardChannel);
 
         if (secret)
         {
-            // _chat.TrySendInGameICMessage(uid, Loc.GetString("shipyard-console-leaving-secret"), InGameICChatType.Speak, true); // Triad: removed, the console no longer speaks locally
+            _chat.TrySendInGameICMessage(uid, Loc.GetString("shipyard-console-leaving-secret"), InGameICChatType.Speak, true);
         }
         else
         {
-            // _radio.SendRadioMessage(uid, Loc.GetString("shipyard-console-leaving", ("owner", player!), ("vessel", name!), ("player", seller)), channel, uid); // Triad: chat carries console failures only, to the player who pressed
-            // _chat.TrySendInGameICMessage(uid, Loc.GetString("shipyard-console-leaving", ("owner", player!), ("vessel", name!), ("player", seller)), InGameICChatType.Speak, true); // Triad: removed, the console no longer speaks locally
+            _radio.SendRadioMessage(uid, Loc.GetString("shipyard-console-leaving", ("owner", player!), ("vessel", name!), ("player", seller)), channel, uid);
+            _chat.TrySendInGameICMessage(uid, Loc.GetString("shipyard-console-leaving", ("owner", player!), ("vessel", name!), ("player", seller)), InGameICChatType.Speak, true);
         }
     }
 

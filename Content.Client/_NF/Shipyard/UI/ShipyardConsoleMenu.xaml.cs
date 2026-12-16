@@ -209,10 +209,10 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
     /// <summary>Transfer offer length in minutes, for the transfer prompt.</summary>
     private int _offerMinutes;
-    private readonly List<ShipSizeClass> _categoryStrings = new();
+    private readonly List<VesselSize> _categoryStrings = new();
     private readonly List<VesselClass> _classStrings = new();
     private readonly List<VesselEngine> _engineStrings = new();
-    private ShipSizeClass? _category;
+    private VesselSize? _category;
     private VesselClass? _class;
     private VesselEngine? _engine;
 
@@ -538,7 +538,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         _categoryStrings.Sort();
 
         // Add "All" category at the top of the list
-        _categoryStrings.Insert(0, ShipSizeClass.All);
+        _categoryStrings.Insert(0, VesselSize.All);
 
         foreach (var str in _categoryStrings)
         {
@@ -556,10 +556,10 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             if (!_protoManager.TryIndex<VesselPrototype>(protoId, out var prototype))
                 continue;
 
-            if (!_categoryStrings.Contains(prototype.Category) && prototype.Category != VesselSize.All)
-            {
-                _categoryStrings.Add(prototype.Category);
-            }
+            var vesselSizeCategory = (VesselSize)prototype.Category;
+
+            if (!_categoryStrings.Contains(vesselSizeCategory))
+                _categoryStrings.Add(vesselSizeCategory);
         }
     }
 

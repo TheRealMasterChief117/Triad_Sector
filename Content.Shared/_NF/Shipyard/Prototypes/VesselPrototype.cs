@@ -143,6 +143,17 @@ public sealed partial class VesselPrototype : IPrototype, IInheritingPrototype
     public string? PriorityDockTag;
 }
 
+public enum VesselSize : byte
+{
+    Cutter, // Mirrors shipsizeclass
+    Corvette,
+    Frigate,
+    Cruiser,
+    Capital,
+    Supercapital,
+    All = 255, // Should not be used by ships, intended as a placeholder value to represent everything
+}
+
 public enum VesselClass : byte
 {
     All, // Should not be used by ships, intended as a placeholder value to represent everything

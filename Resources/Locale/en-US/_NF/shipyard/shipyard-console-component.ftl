@@ -48,10 +48,12 @@ shipyard-console-ghost-refused = Ghosts cannot use shipyard consoles.
 
 # Keep these in enum order for ease of validation.
 shipyard-console-category-All = All
-shipyard-console-category-Micro = Micro
-shipyard-console-category-Small = Small
-shipyard-console-category-Medium = Medium
-shipyard-console-category-Large = Large
+shipyard-console-category-Cutter = Cutter
+shipyard-console-category-Corvette = Corvette
+shipyard-console-category-Frigate = Frigate
+shipyard-console-category-Cruiser = Cruiser
+shipyard-console-category-Capital = Capital
+shipyard-console-category-Supercapital = Supercapital
 
 shipyard-console-class-All = All
 shipyard-console-class-Expedition = Expedition

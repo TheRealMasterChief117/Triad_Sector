@@ -472,7 +472,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         foreach (var prototype in vessels)
         {
             // Filter any ships
-            if (_category != null && !prototype!.Category.Equals(_category))
+            if (_category != null && !prototype!.Category.Equals((ShipSizeClass)_category))
                 continue;
             if (_class != null && !prototype!.Classes.Contains(_class.Value))
                 continue;

@@ -61,9 +61,7 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
         _menu.OnRetrieve += shipId => SendMessage(new ShipyardConsoleRetrieveMessage(shipId));
         _menu.OnImport += ImportLegacyShip; // Triad: legacy import
 
-        // Triad: legacy import. Offer what this machine holds as soon as the console opens; the
-        // server answers by putting the acceptable ones in the tab's state. Only the manifest goes
-        // now - names, appraisals and the keys the files claim - never the ships themselves.
+        // Triad: drydock
         SendMessage(new ShipyardConsoleImportManifestMessage(_shipFileManagementSystem.BuildImportManifest()));
         _menu.OnBuyBerth += sizeClass => SendMessage(new ShipyardConsoleBuyBerthMessage(sizeClass));
         _menu.OnSellBerth += berthId => SendMessage(new ShipyardConsoleSellBerthMessage(berthId));

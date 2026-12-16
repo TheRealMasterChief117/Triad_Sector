@@ -1,19 +1,13 @@
-// Triad: style classes of our own. Appended to the Nano sheet from one marked line in StyleNano so
-// the upstream file carries two edits and none of the rules.
+using Content.Client.Resources;
+using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
-using Robust.Shared.Maths;
 using static Robust.Client.UserInterface.StylesheetHelpers;
 
 namespace Content.Client.Stylesheets;
 
 public sealed partial class StyleNano
 {
-    /// <summary>
-    /// The blue the drydock draws its one main action in: Store, Retrieve, Accept, Offer. Built the
-    /// way ButtonCaution is, as a modulate over the ordinary button texture, so every pseudo state
-    /// the ordinary button has, this has too.
-    /// </summary>
     public const string ButtonPrimary = "ButtonPrimary";
 
     public static readonly Color ButtonColorPrimaryDefault = Color.FromHex("#2f4c6f");
@@ -21,7 +15,7 @@ public sealed partial class StyleNano
     public static readonly Color ButtonColorPrimaryPressed = Color.FromHex("#26405e");
     public static readonly Color ButtonColorPrimaryDisabled = Color.FromHex("#1e3149");
 
-    private static IEnumerable<StyleRule> TriadRules()
+    private static IEnumerable<StyleRule> TriadRules(IResourceCache resCache)
     {
         yield return Element<ContainerButton>().Class(ContainerButton.StyleClassButton).Class(ButtonPrimary)
             .Pseudo(ContainerButton.StylePseudoClassNormal)
@@ -38,5 +32,29 @@ public sealed partial class StyleNano
         yield return Element<ContainerButton>().Class(ContainerButton.StyleClassButton).Class(ButtonPrimary)
             .Pseudo(ContainerButton.StylePseudoClassDisabled)
             .Prop(Control.StylePropertyModulateSelf, ButtonColorPrimaryDisabled);
+
+        yield return Element<TextureRect>().Class("TriadLogo")
+            .Prop(TextureRect.StylePropertyTexture, resCache.GetTexture("/Textures/_Triad/Interface/Icons/triad.svg.png"))
+            .Prop(Control.StylePropertyModulateSelf, Color.FromHex("#757575"));
+
+        yield return Element<TextureRect>().Class("TriadLongLogo")
+            .Prop(TextureRect.StylePropertyTexture, resCache.GetTexture("/Textures/_Triad/Interface/Icons/triadlong.svg.png"))
+            .Prop(Control.StylePropertyModulateSelf, Color.FromHex("#757575"));
+
+        yield return Element<TextureRect>().Class("ReztelLogo")
+            .Prop(TextureRect.StylePropertyTexture, resCache.GetTexture("/Textures/_Triad/Interface/Icons/reztel.svg.png"))
+            .Prop(Control.StylePropertyModulateSelf, Color.FromHex("#757575"));
+
+        yield return Element<TextureRect>().Class("HeliosLogo")
+            .Prop(TextureRect.StylePropertyTexture, resCache.GetTexture("/Textures/_Triad/Interface/Icons/helios.svg.png"))
+            .Prop(Control.StylePropertyModulateSelf, Color.FromHex("#757575"));
+
+        yield return Element<TextureRect>().Class("MedPlusLogo")
+            .Prop(TextureRect.StylePropertyTexture, resCache.GetTexture("/Textures/_Triad/Interface/Icons/medplus.svg.png"))
+            .Prop(Control.StylePropertyModulateSelf, Color.FromHex("#757575"));
+
+        yield return Element<TextureRect>().Class("AdvancedEngineeringEnterprisesLogo")
+            .Prop(TextureRect.StylePropertyTexture, resCache.GetTexture("/Textures/_Triad/Interface/Icons/aee.svg.png"))
+            .Prop(Control.StylePropertyModulateSelf, Color.FromHex("#757575"));
     }
 }

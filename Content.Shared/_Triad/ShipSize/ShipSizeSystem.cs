@@ -35,7 +35,7 @@ public sealed partial class ShipSizeSystem : EntitySystem
                 return sizeClass;
         }
 
-        return ShipSizeClass.SuperCapital;
+        return ShipSizeClass.Supercapital;
     }
 
     /// <summary>

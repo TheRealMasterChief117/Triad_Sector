@@ -13,7 +13,7 @@
   name: HES Phaeron
   description: Part of Horizon Energy's latest gas mining initiative, this gigantic gas tanker is able to harvest and store a frightening amount of gas. Perfect for plasma harvesting in the Triad sector.
   price: 52450
-  category: Medium
+  category: Frigate
   group: Shipyard
   shuttlePath: /SharedMaps/_Mono/Shuttles/phaeron.yml
   guidebookPage: Null

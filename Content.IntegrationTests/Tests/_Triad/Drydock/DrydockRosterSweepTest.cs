@@ -79,7 +79,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             // single failed retrieve from turning every later store into a capacity refusal.
             var store = server.ResolveDependency<DrydockStore>();
             for (var i = 0; i < 3; i++)
-                await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+                await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var map = await pair.CreateTestMap();
 

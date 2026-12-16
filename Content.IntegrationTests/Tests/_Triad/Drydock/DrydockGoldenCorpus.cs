@@ -283,7 +283,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             // vacates it, so one per fixture is enough; the spare keeps one failed retrieve from turning
             // every later fixture into a capacity refusal.
             for (var i = 0; i < berths; i++)
-                await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+                await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var map = await pair.CreateTestMap();
             EntityUid station = default;

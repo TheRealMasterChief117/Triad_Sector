@@ -30,8 +30,7 @@ public sealed partial class ShipyardConsoleComponent
     public SoundSpecifier TaxReportPrintSound = new SoundPathSpecifier("/Audio/Machines/printer.ogg");
 
     /// <summary>
-    /// Drydock data per player with the console open. Sent only to that player, never in the
-    /// shared UI state, so viewers never see each other's berths or imports.
+    /// This is so different players can't see your drydock tab or imports
     /// </summary>
     public Dictionary<EntityUid, DrydockViewer> DrydockViewers = new();
 

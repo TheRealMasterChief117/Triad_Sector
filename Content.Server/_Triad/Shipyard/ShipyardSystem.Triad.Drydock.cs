@@ -68,10 +68,6 @@ public sealed partial class ShipyardSystem
         return DrydockVesselBerths.BerthPrice(_prototypeManager, sizeClass);
     }
 
-    /// <summary>
-    /// The berth class a new ship comes with: from drydockVesselClass, or the grid's measured
-    /// class. False if neither is known.
-    /// </summary>
     public bool TryGetPurchaseBerthClass(string? vesselId, EntityUid grid, out ShipSizeClass sizeClass)
     {
         if (!string.IsNullOrEmpty(vesselId) && DrydockVesselBerths.TryGetClass(_prototypeManager, vesselId, out sizeClass))
@@ -102,11 +98,6 @@ public sealed partial class ShipyardSystem
         return TryGetPurchaseBerthClass(vessel.ID, grid, out var sizeClass) ? DrydockBerthPrice(sizeClass) : 0;
     }
 
-    /// <summary>
-    /// Refuses a purchase if the bundled berth would break the character's class limit, using the
-    /// player's cached berths. A missing or stale cache refuses nothing; the berth grant checks
-    /// again.
-    /// </summary>
     internal bool RefuseFullBerthClass(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, VesselPrototype vessel, EntityUid grid)
     {
         if (!_configManager.GetCVar(TriadCCVars.DrydockEnabled)
@@ -175,8 +166,6 @@ public sealed partial class ShipyardSystem
         if (!TryComp<ShipOwnershipComponent>(ev.Shuttle, out var ownership))
             return;
 
-        // A vessel issued on a voucher, or one its faction has blacklisted from saving, can never
-        // be stored, so it brings no berth with it. Faction crews are not drydock customers.
         if (TryComp<ShuttleDeedComponent>(ev.Shuttle, out var deed) && deed.PurchasedWithVoucher
             || HasComp<ShipSavingBlacklistComponent>(ev.Shuttle))
         {
@@ -231,9 +220,13 @@ public sealed partial class ShipyardSystem
             }
             else if (!TerminatingOrDeleted(purchaser))
             {
-                ReportConsoleInfo(purchaser, paid > 0
-                    ? Loc.GetString("drydock-purchase-berth-added-paid", ("price", BankSystemExtensions.ToSpesoString(paid)))
-                    : Loc.GetString("drydock-purchase-berth-added"));
+                var sizeText = sizeClass.ToString();
+                var info = paid > 0
+                    ? Loc.GetString("drydock-purchase-berth-added-paid",
+                        ("price", BankSystemExtensions.ToSpesoString(paid)), ("size", sizeText))
+                    : Loc.GetString("drydock-purchase-berth-added", ("size", sizeText));
+
+                ReportConsoleInfo(purchaser, info);
             }
         }
         catch (Exception e)
@@ -438,19 +431,10 @@ public sealed partial class ShipyardSystem
     /// </summary>
     internal async Task RefreshDrydockState(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, ShipyardConsoleUiKey uiKey)
     {
-        // Triad: the caches are NOT cleared here, deliberately. Clearing at the top and refilling
-        // after five awaited reads leaves several ticks where the cached lists are empty while the
-        // tab shows them, so anything publishing in that window - an upstream RefreshState, a card
-        // going in or out, a second refresh - sends a state with no berths and no ships. Lists are
-        // built into locals and swapped in at the end, so the cache is only ever replaced by a
-        // complete set and an early return leaves the last good one standing.
-        //
-        // The cache is the player's own, and a refresh that a newer one overtook drops its result.
         var viewer = DrydockViewerOf(component, player);
         var generation = ++viewer.Generation;
 
-        // No card, no account to list against: the drydock tab is per-operator, and an empty list
-        // is the honest answer rather than everything the console has ever seen.
+        // NO ID CARD?!
         if (component.TargetIdSlot.ContainerSlot?.ContainedEntity is not { Valid: true } targetId
             || !TryComp<ActorComponent>(player, out var actor))
         {
@@ -472,10 +456,7 @@ public sealed partial class ShipyardSystem
         }
 
         var owner = actor.PlayerSession.UserId.UserId;
-        // The five reads below take only the owner and do not depend on one another, and each opens
-        // its own database context (every DrydockStore read is its own RunTriadDbCommand), so they
-        // run concurrently rather than one main-thread hop at a time. Results still land in locals
-        // and swap into the cache together at the end, same as a sequential read would.
+
         var rowsTask = _drydockStore.GetShipsByOwner(owner);
         var slotsTask = _drydockStore.GetBerths(owner);
         var offersOutTask = _drydockStore.GetPendingOffersFrom(owner);
@@ -490,10 +471,7 @@ public sealed partial class ShipyardSystem
         var appraisals = await appraisalsTask;
         var taxes = await taxesTask;
 
-        // Everyone else online, for the transfer picker, with the classes of their free berths so
-        // the picker can grey the captains with nowhere to put the ship. Read in one query, and only
-        // when the operator has a stored ship to offer: every open tab refreshes on every expiry
-        // sweep and every admin action, and a list nobody can pick from is a query per tab for nothing.
+        // Get online players for the transfer picker
         var canOffer = rows.Any(r => r.State == DrydockShipState.Stored);
         var online = canOffer ? _player.Sessions.Where(s => s.UserId.UserId != owner).ToList() : new List<ICommonSession>();
 
@@ -874,7 +852,6 @@ public sealed partial class ShipyardSystem
         return TryComp<VesselComponent>(grid, out var vessel) ? vessel.VesselId.Id : null;
     }
 
-    /// <summary>The vessel's class from drydockVesselClass, or null.</summary>
     private ShipSizeClass? CataloguedClass(string? vesselId)
     {
         return !string.IsNullOrEmpty(vesselId) && DrydockVesselBerths.TryGetClass(_prototypeManager, vesselId, out var sizeClass)
@@ -2170,13 +2147,13 @@ public sealed partial class ShipyardSystem
             idCounts[id] = idCounts.GetValueOrDefault(id, 0) + stackAmount;
 
             // If there isn't a flat fee, then add the base value. Otherwise, check if it hit the minimum threshold.
-            if (taxedComp.FlatFee is not { } fee)
+            if (taxedComp.FlatFee == null && idCounts[id] >= taxedComp.MinimumThreshold)
             {
                 value += taxedComp.Amount * stackAmount;
             }
-            else if (idCounts[id] >= taxedComp.MinimumThreshold && !completedFees.Contains(id))
+            else if (idCounts[id] >= taxedComp.MinimumThreshold && !completedFees.Contains(id) && taxedComp.FlatFee != null)
             {
-                value += fee;
+                value += taxedComp.FlatFee.Value;
                 completedFees.Add(id);
             }
 

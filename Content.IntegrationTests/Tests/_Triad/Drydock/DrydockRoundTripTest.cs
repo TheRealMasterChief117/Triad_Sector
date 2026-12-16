@@ -140,7 +140,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, airlock) = await BuildShipAndStation(pair);
 
@@ -220,7 +220,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -301,7 +301,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -354,7 +354,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -435,7 +435,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -546,7 +546,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -809,7 +809,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            var berth = await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            var berth = await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -890,8 +890,8 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             var buyer = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, seller);
             await DrydockTestHelpers.InsertPlayer(db, buyer);
-            await store.AddBerth(seller, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
-            await store.AddBerth(buyer, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(seller, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
+            await store.AddBerth(buyer, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
             await server.WaitPost(() => entMan.EnsureComponent<ShipOwnershipComponent>(shipGrid).OwnerUserId = new NetUserId(seller));
@@ -943,7 +943,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
             var admin = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
             await DrydockTestHelpers.InsertPlayer(db, admin);
-            var berth = await store.AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            var berth = await store.AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -1037,7 +1037,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, airlock) = await BuildShipAndStation(pair);
 
@@ -1105,7 +1105,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             // The airlock the wires assertion uses carries DeviceNetwork too, so one entity covers
             // both steps.
@@ -1159,7 +1159,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, airlock) = await BuildShipAndStation(pair);
 
@@ -1339,7 +1339,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (_, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -1380,7 +1380,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, airlock) = await BuildShipAndStation(pair);
 
@@ -1433,7 +1433,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -1507,7 +1507,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -1587,7 +1587,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -1660,7 +1660,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -1759,7 +1759,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -1855,7 +1855,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -1947,7 +1947,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -2050,7 +2050,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -2124,7 +2124,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -2320,7 +2320,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -2382,7 +2382,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -2451,7 +2451,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -2564,7 +2564,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -2657,7 +2657,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -2740,7 +2740,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -2811,7 +2811,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 
@@ -2884,7 +2884,7 @@ namespace Content.IntegrationTests.Tests._Triad.Drydock
 
             var owner = Guid.NewGuid();
             await DrydockTestHelpers.InsertPlayer(db, owner);
-            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.SuperCapital, DrydockBerthKind.Granted, 0, null, null);
+            await server.ResolveDependency<DrydockStore>().AddBerth(owner, ShipSizeClass.Supercapital, DrydockBerthKind.Granted, 0, null, null);
 
             var (station, shipGrid, _) = await BuildShipAndStation(pair);
 

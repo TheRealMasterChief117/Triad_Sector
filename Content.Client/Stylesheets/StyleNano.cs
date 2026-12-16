@@ -1951,7 +1951,7 @@ namespace Content.Client.Stylesheets
                     {
                         Modulate = ButtonColorGoodDefault
                     }),
-            }).Concat(TriadRules()).ToList()); // Triad: our own classes, appended so they can override nothing above by accident
+            }).Concat(TriadRules(resCache)).ToList()); // Triad: our own classes, appended so they can override nothing above by accident
         }
     }
 }

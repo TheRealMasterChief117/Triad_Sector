@@ -61,9 +61,7 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
         _menu.OnRetrieve += shipId => SendMessage(new ShipyardConsoleRetrieveMessage(shipId));
         _menu.OnImport += ImportLegacyShip; // Triad: legacy import
 
-        // Triad: legacy import. Offer what this machine holds as soon as the console opens; the
-        // server answers by putting the acceptable ones in the tab's state. Only the manifest goes
-        // now - names, appraisals and the keys the files claim - never the ships themselves.
+        // Triad: drydock
         SendMessage(new ShipyardConsoleImportManifestMessage(_shipFileManagementSystem.BuildImportManifest()));
         _menu.OnBuyBerth += sizeClass => SendMessage(new ShipyardConsoleBuyBerthMessage(sizeClass));
         _menu.OnSellBerth += berthId => SendMessage(new ShipyardConsoleSellBerthMessage(berthId));
@@ -124,7 +122,6 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
         _menu.PopulateEngines(availablePrototypes, unavailablePrototypes);
     }
 
-    // Triad: the shared console state and this player's own drydock data, which arrive separately.
     private ShipyardConsoleInterfaceState? _sharedState;
     private ShipyardConsoleDrydockViewerMessage? _viewerState;
 
@@ -156,7 +153,6 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
         ApplyState(cState); // Triad
     }
 
-    /// <summary>Triad: draws the shared state with this player's own drydock tab and balance over it.</summary>
     private void ApplyState(ShipyardConsoleInterfaceState shared)
     {
         var state = shared;

@@ -41,6 +41,7 @@
   #    Cloth: 100
   - type: StaticPrice
     price: 5
+  - type: KeepOnShipSaveCleanup
   - type: Food
     requiresSpecialDigestion: true
     useSound:
@@ -1049,6 +1050,7 @@
   - type: PhysicalComposition
     materialComposition:
       Plastic: 100
+  - type: KeepOnShipSaveCleanup
   - type: StaticPrice
     price: 25
   - type: Tag
@@ -1438,6 +1440,7 @@
     size: Normal
     sprite: Objects/Fun/toys.rsi
     heldPrefix: orb
+  - type: KeepOnShipSaveCleanup
   - type: TileFrictionModifier
     modifier: 0.001
 

@@ -25,8 +25,8 @@ public sealed class ShipSizeSystemTest
     [TestCase(768, ExpectedResult = ShipSizeClass.Cruiser)]
     [TestCase(769, ExpectedResult = ShipSizeClass.Capital)]
     [TestCase(1536, ExpectedResult = ShipSizeClass.Capital)]
-    [TestCase(1537, ExpectedResult = ShipSizeClass.SuperCapital)]
-    [TestCase(5000, ExpectedResult = ShipSizeClass.SuperCapital)]
+    [TestCase(1537, ExpectedResult = ShipSizeClass.Supercapital)]
+    [TestCase(5000, ExpectedResult = ShipSizeClass.Supercapital)]
     public ShipSizeClass TestClassFromTileCount(int tiles)
     {
         return ShipSizeSystem.ClassFromTileCount(tiles);

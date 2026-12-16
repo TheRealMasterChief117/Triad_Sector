@@ -57,8 +57,7 @@ internal static class DrydockText
     }
 
     /// <summary>
-    /// A size class as a label: the stored text with a space before each inner capital, so the
-    /// enum's SuperCapital reads as Super Capital. Anything unparseable is shown as it came.
+    /// Ensures that size classes that have multiple words in them have spaces.
     /// Optionally, the characterLimit parameter can be defined. This truncates the text to match the limit.
     /// </summary>
     public static string Class(string? sizeClass, int? characterLimit = null)

@@ -8,7 +8,7 @@
   limit: 1
   price: 425000
   purchasable: false # voucher only
-  category: Large
+  category: Capital
   group: BlackMarket
   access: Mercenary
   shuttlePath: /SharedMaps/_Mono/Shuttles/USSP/Ledokol/ledokol.yml

@@ -26,9 +26,13 @@ shipyard-console-store-too-large = Too large
 shipyard-console-store-too-large-note = Too large to store: {$tiles} tiles, the limit is {$max}.
 shipyard-console-store-takes-landing = Accept the transfer offer into this slot.
 shipyard-console-store-clean-tooltip = Store this ship and have it cleaned of loose items at the drydock.
+
 shipyard-console-lockout-title = ACCESS DENIED
 shipyard-console-lockout-subtitle = BIOMETRIC MISMATCH
 shipyard-console-lockout-body = This card is registered to another operator.
+
+shipyard-console-no-id-title = NO ID CARD IN SLOT
+shipyard-console-no-id-body = Please insert ID card into bottom slot.
 
 shipyard-console-denied-subtitle = Provisioned equipment cannot be stored.
 shipyard-console-purchase-ship-out = You already have a ship underway, or you have more than two ships out.
@@ -110,7 +114,7 @@ shipyard-console-transfer-picker-no-berth = No berth fits
 shipyard-console-transfer-warning = Last free berth. {$ship} would have nowhere to dock.
 shipyard-console-transfer-your-ship = Your ship
 shipyard-console-sell-title = Sell {$ship}
-shipyard-console-sell-body = {$ship} scraps for [bold]{$price}[/bold], {$percent}% of its {$appraisal} appraisal. Berth #{$berth} is freed.
+shipyard-console-sell-body = {$ship} sells for [bold]{$price}[/bold], {$percent}% of its {$appraisal} appraisal. Berth #{$berth} is freed.
 shipyard-console-sell-warning = Cannot be undone.
 shipyard-console-sell-placeholder = Type {$ship} to confirm
 shipyard-console-sell-button = Sell
@@ -144,7 +148,7 @@ shipyard-console-impound-reason = [bold]Reason[/bold]: {$reason}
 shipyard-console-impound-fee = [bold]Reclamation fee[/bold]: [bold]{$fee}[/bold]
 shipyard-console-impound-fee-free = [bold]Reclamation fee[/bold]: none
 shipyard-console-impound-unaffordable-note = Not enough credits: reclaiming it costs {$fee}.
-shipyard-console-impound-locked-note = Neither reclaim nor abandon is available until an admin unlocks it. Ahelp to ask about it.
+shipyard-console-impound-locked-note = Cannot reclaim until an admin unlocks it. Ahelp to ask about it.
 shipyard-console-impound-locked-pill = LOCKED
 shipyard-console-impound-no-fit-button = No berth fits
 shipyard-console-impound-reclaim-button = Reclaim

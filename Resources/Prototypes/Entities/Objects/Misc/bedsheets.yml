@@ -18,6 +18,7 @@
     quickEquip: true
     slots:
     - neck
+  - type: KeepOnShipSaveCleanup
   - type: StaticPrice
     price: 100
   - type: Tag

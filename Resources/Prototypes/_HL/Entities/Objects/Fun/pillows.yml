@@ -34,6 +34,7 @@
     useSound:
       collection: ToyFall
     delay: 2
+  - type: KeepOnShipSaveCleanup
   - type: SolutionContainerManager
     solutions:
       food:

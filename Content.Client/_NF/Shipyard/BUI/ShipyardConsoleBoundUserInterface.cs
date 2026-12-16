@@ -62,7 +62,6 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
         _menu.OnImport += ImportLegacyShip; // Triad: legacy import
 
         // Triad: drydock
-        SendMessage(new ShipyardConsoleImportManifestMessage(_shipFileManagementSystem.BuildImportManifest()));
         _menu.OnBuyBerth += sizeClass => SendMessage(new ShipyardConsoleBuyBerthMessage(sizeClass));
         _menu.OnSellBerth += berthId => SendMessage(new ShipyardConsoleSellBerthMessage(berthId));
         _menu.OnUpgradeBerth += berthId => SendMessage(new ShipyardConsoleUpgradeBerthMessage(berthId));
@@ -130,6 +129,9 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
     {
         switch (message)
         {
+            case ShipyardConsoleImportManifestRequestMessage:
+                SendMessage(new ShipyardConsoleImportManifestMessage(_shipFileManagementSystem.BuildImportManifest()));
+                break;
             case ShipyardConsoleDrydockProgressMessage progress:
                 _menu?.SetDrydockProgress(progress.Kind, progress.Percent);
                 break;

@@ -47,7 +47,14 @@ public sealed class DrydockImportCandidate
 }
 
 /// <summary>
-/// The client's inventory of local saves, sent when the drydock tab opens. The server answers by
+/// Server asks for the manifest once the console is open on its side. The client can't send it
+/// from Open(): the open is predicted, and the server drops a message that beats the open there.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class ShipyardConsoleImportManifestRequestMessage : BoundUserInterfaceMessage;
+
+/// <summary>
+/// The client's inventory of local saves, sent when the server asks for it. The server answers by
 /// putting the ones it will accept into the tab's state; it does not reply per candidate, so a
 /// refusal is never itemised back to a modified client probing which files would pass.
 /// </summary>

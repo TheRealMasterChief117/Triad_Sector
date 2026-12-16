@@ -21,6 +21,21 @@ namespace Content.Server._NF.Shipyard.Systems;
 public sealed partial class ShipyardSystem
 {
     /// <summary>
+    /// Asks the client for its local saves. Sent from the open handler, so the reply can't reach
+    /// the server before the open does.
+    /// </summary>
+    private void RequestImportManifest(EntityUid uid, EntityUid player, Enum uiKey)
+    {
+        if (!_configManager.GetCVar(TriadCCVars.DrydockEnabled)
+            || !_configManager.GetCVar(TriadCCVars.DrydockImportEnabled))
+        {
+            return;
+        }
+
+        _ui.ServerSendUiMessage(uid, uiKey, new ShipyardConsoleImportManifestRequestMessage(), player);
+    }
+
+    /// <summary>
     /// Receives the client's list of local saves and offers the valid ones as imports. Never
     /// reports per-file results, so a client can't probe which forgeries pass.
     /// </summary>

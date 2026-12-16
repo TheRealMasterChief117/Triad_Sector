@@ -20,6 +20,7 @@
     solution: absorbed
   - type: Absorbent
     pickupAmount: 15
+  - type: KeepOnShipSaveCleanup
   - type: SolutionContainerManager
     solutions:
       food:

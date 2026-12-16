@@ -21,8 +21,7 @@ namespace Content.Server._NF.Shipyard.Systems;
 public sealed partial class ShipyardSystem
 {
     /// <summary>
-    /// Asks the client for its local saves. Sent from the open handler, so the reply can't reach
-    /// the server before the open does.
+    /// Asks the client for its local saves
     /// </summary>
     private void RequestImportManifest(EntityUid uid, EntityUid player, Enum uiKey)
     {

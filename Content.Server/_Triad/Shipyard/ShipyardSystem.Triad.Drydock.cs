@@ -2167,13 +2167,13 @@ public sealed partial class ShipyardSystem
             idCounts[id] = idCounts.GetValueOrDefault(id, 0) + stackAmount;
 
             // If there isn't a flat fee, then add the base value. Otherwise, check if it hit the minimum threshold.
-            if (taxedComp.FlatFee is not { } fee)
+            if (taxedComp.FlatFee == null && idCounts[id] >= taxedComp.MinimumThreshold)
             {
                 value += taxedComp.Amount * stackAmount;
             }
-            else if (idCounts[id] >= taxedComp.MinimumThreshold && !completedFees.Contains(id))
+            else if (idCounts[id] >= taxedComp.MinimumThreshold && !completedFees.Contains(id) && taxedComp.FlatFee != null)
             {
-                value += fee;
+                value += taxedComp.FlatFee.Value;
                 completedFees.Add(id);
             }
 

@@ -150,7 +150,9 @@
   - type: RadiationBlocker
     resistance: 4
   - type: DrydockTaxed # Triad
-    amount: 150
+    amount: 250
+    minimumThreshold: 130 # 130 walls until it starts taxing
+    taxId: TierThreeWall
     taxType: ArmorDensity
 
 - type: entity
@@ -203,7 +205,9 @@
   - type: RadiationBlocker
     resistance: 5
   - type: DrydockTaxed # Triad
-    amount: 350
+    amount: 500
+    minimumThreshold: 80 # 80 walls until it starts taxing
+    taxId: TierFourWall
     taxType: ArmorDensity
 
 - type: entity

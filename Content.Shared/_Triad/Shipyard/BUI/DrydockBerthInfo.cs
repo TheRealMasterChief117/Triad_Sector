@@ -82,43 +82,36 @@ public sealed class DrydockBerthInfo
 /// The ship on the inserted card's deed and where it can go. Null when the card has no deed.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class DrydockDeedShipInfo
+public sealed class DrydockDeedShipInfo(string name, string? sizeClass, int? minutesOut,
+    int? defaultBerthId, List<int> fittingBerthIds, bool docked, int tooLargeTiles = 0,
+    int maxTiles = 0, bool gridHasConsole = false)
 {
-    public string Name = string.Empty;
+    public string Name = name;
 
-    public string? SizeClass;
+    public string? SizeClass = sizeClass;
 
     /// <summary>Minutes since the ship was retrieved, or null if it has never been stored.</summary>
-    public int? MinutesOut;
+    public int? MinutesOut = minutesOut;
 
     /// <summary>
     /// Berth a plain Store uses: the ship's last berth if free and it fits, otherwise the smallest
     /// that fits. Null disables Store.
     /// </summary>
-    public int? DefaultBerthId;
+    public int? DefaultBerthId = defaultBerthId;
 
     /// <summary>Every free berth the ship fits, for the Store dropdown.</summary>
-    public List<int> FittingBerthIds = new();
+    public List<int> FittingBerthIds = fittingBerthIds;
 
     /// <summary>Whether the ship is docked to this console's station. Store needs it.</summary>
-    public bool Docked;
+    public bool Docked = docked;
 
     /// <summary>Built tiles over the store cap, or 0 when the ship is within it. Store needs 0.</summary>
-    public int TooLargeTiles;
+    public int TooLargeTiles = tooLargeTiles;
 
-    public int MaxTiles;
+    public int MaxTiles = maxTiles;
 
-    public DrydockDeedShipInfo(string name, string? sizeClass, int? minutesOut, int? defaultBerthId, List<int> fittingBerthIds, bool docked, int tooLargeTiles = 0, int maxTiles = 0)
-    {
-        Name = name;
-        SizeClass = sizeClass;
-        MinutesOut = minutesOut;
-        DefaultBerthId = defaultBerthId;
-        FittingBerthIds = fittingBerthIds;
-        Docked = docked;
-        TooLargeTiles = tooLargeTiles;
-        MaxTiles = maxTiles;
-    }
+    /// <summary>If this ship is the grid that the carrier console is on.</summary>
+    public bool GridHasConsole = gridHasConsole;
 }
 
 /// <summary>

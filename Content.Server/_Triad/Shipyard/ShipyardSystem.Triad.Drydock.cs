@@ -880,9 +880,12 @@ public sealed partial class ShipyardSystem
     }
 
     /// <summary>Refuses a store or retrieve the carrier can't take.</summary>
-    private bool RefuseAtCarrier(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, DrydockConsoleVerb verb, ShipSizeClass? hullClass)
+    private bool RefuseAtCarrier(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, DrydockConsoleVerb verb, bool isCleaning, ShipSizeClass? hullClass)
     {
         if (CarrierRulesFor(uid) is not { } rules)
+            return false;
+
+        if (isCleaning)
             return false;
 
         if (rules.HostTooSmall)
@@ -1122,10 +1125,14 @@ public sealed partial class ShipyardSystem
         var fitting = tooLarge ? new List<int>() : FittingFreeBerths(slots, hullClass);
         var preferred = ShipSizeRules.PreferredBerth(fitting, row?.LastBerthId);
 
-        var docked = _station.GetOwningStation(console) is { Valid: true } station && IsDockedToStation(shuttle, station);
+        var consoleStation = _station.GetOwningStation(console);
+        var docked = consoleStation is { Valid: true } station && IsDockedToStation(shuttle, station);
+
+        var shuttleStation = _station.GetOwningStation(shuttle);
+        var isCarrierHost = shuttleStation == consoleStation;
 
         return new DrydockDeedShipInfo(GetFullName(deed), hullClass, minutesOut, preferred, fitting, docked,
-            tooLarge ? tiles : 0, _drydock.MaxShipTiles);
+            tooLarge ? tiles : 0, _drydock.MaxShipTiles, isCarrierHost);
     }
 
     /// <summary>Free berths the ship fits, smallest first.</summary>
@@ -1479,7 +1486,7 @@ public sealed partial class ShipyardSystem
             return null;
         }
 
-        if (RefuseAtCarrier(uid, component, player, verb, CarrierHullClass(shuttleUid)))
+        if (RefuseAtCarrier(uid, component, player, verb, clean, CarrierHullClass(shuttleUid)))
             return null;
 
         // This is the only layer that holds the console, the operator and the interface key at
@@ -1556,7 +1563,7 @@ public sealed partial class ShipyardSystem
             if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
                 return null;
 
-            if (RefuseAtCarrier(uid, component, player, verb, CarrierStoredClass(carried?.SizeClass, carried?.VesselProto)))
+            if (RefuseAtCarrier(uid, component, player, verb, false, CarrierStoredClass(carried?.SizeClass, carried?.VesselProto)))
                 return null;
         }
 

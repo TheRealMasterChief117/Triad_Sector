@@ -794,7 +794,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         deedShipRow.DeedShipLabel.Visible = ship != null;
         deedShipRow.StoreStatusLabel.Visible = false;
         deedShipRow.ReissueButton.Visible = false;
-        deedShipRow.Visible = ship != null;
+        deedShipRow.Visible = ship != null && !ship.GridHasConsole;
         _activeDeedRow = deedShipRow;
 
         if (progressPercent is { } running)
@@ -857,8 +857,12 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             : Loc.GetString("shipyard-console-deed-ship-new", ("class", DrydockText.Class(ship.SizeClass)))), DrydockText.Dim);
         deedShipRow.DeedShipLabel.SetMessage(deed);
 
-        var note = !ship.Docked
+        var notDockedNoteText = !_carrier
             ? Loc.GetString("shipyard-console-store-not-docked-note")
+            : Loc.GetString("shipyard-console-store-not-docked-ship-note");
+
+        var note = !ship.Docked
+            ? notDockedNoteText
             : CarrierStoreNote(ship) is { } carrierNote ? carrierNote // Triad: carrier drydock
             : ship.TooLargeTiles > 0 ? Loc.GetString("shipyard-console-store-too-large-note", ("tiles", ship.TooLargeTiles), ("max", ship.MaxTiles))
             : ship.FittingBerthIds.Count == 0 ? Loc.GetString("shipyard-console-store-no-fit-button") : null;
@@ -876,7 +880,11 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
         foreach (var row in _berthRows)
         {
-            row.StoreButton.Visible = fitting != null && row.OccupantShipId == null;
+            row.StoreButton.Visible = fitting != null
+                    && row.OccupantShipId == null
+                    && _lastOffers.Count == 0
+                    && (_lastDeedShip is { GridHasConsole: false } || _lastDeedShip == null);
+
             if (fitting == null || row.OccupantShipId != null)
                 continue;
 
@@ -891,7 +899,11 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             row.StoreButton.ToolTip = _incoming.ContainsKey(row.BerthId) ? Loc.GetString("shipyard-console-store-takes-landing") : null;
 
             // Show the clean button if this is a clean store. Reclaiming an impound should not show this button.
-            row.CleanButton.Visible = !row.StoreButton.Disabled && row.StoreButton.Visible && _reclaiming == null;
+            var showCleanButton = !row.StoreButton.Disabled
+                && row.StoreButton.Visible
+                && _reclaiming == null
+                && !_carrier;
+            row.CleanButton.Visible = showCleanButton;
         }
     }
 
@@ -1088,7 +1100,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         DrawRetrieveButton(); // Triad
         _retrieve.InvalidateDrawn();
 
-        // Triad: a carrier drydock only stores and retrieves
+        // carrier drydock only stores and retrieves
         if (_carrier)
         {
             CancelTransferButton.Visible = false;
@@ -1568,13 +1580,12 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             typed => OnAbandonShip?.Invoke(shipId, typed.Trim())).OpenCentered();
     }
 
-    /// <summary>
-    /// Triad: one alert per incoming offer with Accept and Decline. Accept is disabled when no
-    /// berth fits, with a warning if taking it would use your last free berth.
-    /// </summary>
     private void PopulateOffers()
     {
         Offers.RemoveAllChildren();
+
+        if (_carrier)
+            return;
 
         foreach (var offer in _lastOffers)
         {

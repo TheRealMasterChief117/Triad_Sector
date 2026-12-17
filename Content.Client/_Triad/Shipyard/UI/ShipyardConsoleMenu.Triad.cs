@@ -53,6 +53,8 @@ public sealed partial class ShipyardConsoleMenu
                 : Loc.GetString("shipyard-console-carrier-banner", ("max", DrydockText.Class(_carrierMaxClass)));
         }
 
+        Tabs.SetTabTitle(1, Loc.GetString("shipyard-console-tab-carrier"));
+
         BuyBerthButton.Visible = !_carrier;
         Impounds.Visible = !_carrier;
         Offers.Visible = !_carrier;

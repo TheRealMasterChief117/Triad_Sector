@@ -10,6 +10,7 @@ shipyard-console-tax-rate-price-label = { TOSTRING($tax, "P0") }
 ## Drydock
 shipyard-console-tab-purchase = Purchase
 shipyard-console-tab-drydock = Drydock
+shipyard-console-tab-carrier = Carrier
 shipyard-console-retrieve-button = Retrieve
 shipyard-console-retrieve-cooldown-button = Retrieve ({$time})
 shipyard-console-retrieve-cooldown-tooltip = Your account retrieved a ship recently and must wait before retrieving another.
@@ -43,6 +44,7 @@ shipyard-console-reissue-tooltip = Moves this ship's deed to the inserted card a
 
 shipyard-console-store-not-docked = Ship must be docked to this station first before storing.
 shipyard-console-store-not-docked-note = Not docked at this station.
+shipyard-console-store-not-docked-ship-note = Not docked to this carrier ship.
 shipyard-console-carrier-banner = Carrier ship - This can store and retrieve {$max}-class hulls only.
 shipyard-console-carrier-host-note = This ship is too small to act as a carrier: it needs to be a {$min}-class hull or larger.
 shipyard-console-carrier-too-large-note = A carrier drydock only takes {$max}-class hulls.

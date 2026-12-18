@@ -25,6 +25,7 @@
   - type: Transform # Mono
     anchored: true
     noRot: false
+  - type: DrydockTaxed
   - type: MaterialStorage
     whitelist:
       tags:

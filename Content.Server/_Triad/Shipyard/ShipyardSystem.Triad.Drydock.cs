@@ -1,13 +1,9 @@
-// Triad: drydock tab. A partial of the NF ShipyardSystem, kept in the Triad tree beside the other
-// Triad console work rather than in _NF/, so an upstream merge touching the shipyard console only
-// ever conflicts on the subscriptions in ShipyardSystem.Initialize and the two marked lines in the
-// purchase handler. The pipeline this sits in front of lives in Content.Server._Triad.Drydock.
-
 using System.Linq;
 using System.Threading.Tasks;
 using Content.Server._NF.Shipyard.Components;
 using Content.Server._Triad.Drydock;
 using Content.Server._Triad.Market;
+using Content.Server.Construction.Components;
 using Content.Server.Database;
 using Content.Shared._Mono.Ships.Components;
 using Content.Shared._Mono.Shipyard;
@@ -35,12 +31,14 @@ using Content.Server.StationEvents.Components;
 using Content.Server.StationRecords;
 using Content.Shared.Chat;
 using Content.Shared.Chemistry.Components.SolutionManager;
+using Content.Shared.Materials;
 using Content.Shared.Radio;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Content.Shared.Stacks;
 using Robust.Shared.Containers;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._NF.Shipyard.Systems;
 
@@ -52,6 +50,7 @@ public sealed partial class ShipyardSystem
     [Dependency] private SharedSolutionContainerSystem _solutionContainer = default!;
 
     [Dependency] private EntityQuery<DrydockTaxedComponent> _drydockTaxedQuery = default!;
+    [Dependency] private EntityQuery<MaterialStorageComponent> _materialStorageQuery = default!;
     [Dependency] private EntityQuery<StackComponent> _stackQuery = default!;
 
     private readonly Dictionary<Guid, int> _lastTaxedShips = new(); // Remember ships that were already taxed in the same round
@@ -61,6 +60,13 @@ public sealed partial class ShipyardSystem
 
     /// <summary>The round id for audit rows, or null before the first round.</summary>
     private int? DrydockRoundId => _gameTicker.RoundIdOrNull;
+
+    private static readonly List<(ProtoId<MaterialPrototype> Material, int MinAmount, int FlatFee, DrydockTaxType TaxType)> DrydockMaterialStorageTaxAmounts = new()
+    {
+        ("Plutonium", MinAmount: 10, FlatFee: 45000, DrydockTaxType.HazardousMaterial),
+        ("UraniumFissile", MinAmount: 15, FlatFee: 35000, DrydockTaxType.HazardousMaterial),
+        ("Pyrogel", MinAmount: 20, FlatFee: 15000, DrydockTaxType.HazardousMaterial),
+    };
 
     // ---------------------------------------------------------------- Pricing
 
@@ -2193,8 +2199,28 @@ public sealed partial class ShipyardSystem
         var idCounts = new Dictionary<string, int>();
         var completedFees = new List<string>();
 
+        var materialInStorageCounts = new Dictionary<ProtoId<MaterialPrototype>, int>();
+
         foreach ((var ent, var taxedComp) in taxedEntities)
         {
+            if (_materialStorageQuery.TryComp(ent, out var materialStorage))
+            {
+                var matStorage = materialStorage.Storage;
+
+                foreach ((var material, _, _, _) in DrydockMaterialStorageTaxAmounts)
+                {
+                    if (matStorage.TryGetValue(material, out var amount) && amount > 0)
+                    {
+                        // Divide by 100 to normalize it into the stack amounts
+                        materialInStorageCounts[material] = materialInStorageCounts.GetValueOrDefault(material, 0) + amount / 100;
+                    }
+                }
+
+                // Fast path so the below logic doesn't run if it doesn't have a taxed value past the material storage
+                if (taxedComp.FlatFee == null && taxedComp.Amount <= 0)
+                    continue;
+            }
+
             var value = 0;
 
             var stackAmount = 1;
@@ -2258,6 +2284,23 @@ public sealed partial class ShipyardSystem
             taxed += value;
         }
 
+        foreach ((var material, var minAmount, var flatFlee, var taxType) in DrydockMaterialStorageTaxAmounts)
+        {
+            if (!materialInStorageCounts.TryGetValue(material, out var amount) || amount < minAmount)
+                continue;
+
+            if (taxList.TryGetValue(taxType, out var currentTaxInfo))
+            {
+                taxList[taxType] = (currentTaxInfo.ItemAmount + amount, flatFlee);
+            }
+            else
+            {
+                taxList[taxType] = (amount, flatFlee);
+            }
+
+            taxed += flatFlee;
+        }
+
         return (int)taxed;
     }
 
@@ -2275,6 +2318,10 @@ public sealed partial class ShipyardSystem
             {
                 foreach (var container in containers.Containers.Values)
                 {
+                    // We don't need to tax items used as parts for machines
+                    if (container.ID == MachineFrameComponent.PartContainerName || container.ID == MachineFrameComponent.BoardContainerName)
+                        continue;
+
                     foreach (var ent in container.ContainedEntities)
                     {
                         if (_drydockTaxedQuery.TryComp(ent, out var containerTaxedComp))

@@ -329,8 +329,8 @@ public sealed partial class DrydockSystem : EntitySystem
 
             MarkPhase(DrydockPhase.Freeze);
 
-            await PurgeSavingContrabandSliced(ctx, slice);
             await PurgeArtifactsSliced(ctx, slice);
+            await PurgeSavingContrabandSliced(ctx, slice);
 
             var (cleanedItemsSaleRaw, purgedCount) = await PurgeItemsInCleaningProcess(ctx, slice);
 

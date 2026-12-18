@@ -1099,10 +1099,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         if (berth.OccupantAppraisal is { } appraisal)
             BerthDetailLines.AddChild(DrydockText.CardLine("shipyard-console-detail-appraisal", BankSystemExtensions.ToSpesoString(appraisal), null));
 
-        // Shown only when it would work, so the one primary button here is always one that does.
-        // A running retrieve redraws its figure on this button the next frame, if this is its ship.
-        RetrieveButton.Visible = _lastCanRetrieve && berth.OccupantShipId != null && berth.OccupantState == "Stored";
-            && CarrierRetrieves(berth.OccupantShipId); // Triad: carrier drydock
+        RetrieveButton.Visible = _lastCanRetrieve && berth.OccupantShipId != null && berth.OccupantState == "Stored" && CarrierRetrieves(berth.OccupantShipId); // Triad: carrier drydock
         DrawRetrieveButton(); // Triad
         _retrieve.InvalidateDrawn();
 

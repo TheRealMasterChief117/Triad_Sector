@@ -1,5 +1,5 @@
 ﻿- type: entity
-  parent: [BaseStructureDynamic, BaseXenoArtifact]
+  parent: [BaseStructureDynamic, BaseXenoArtifact, BaseClass2AShipContrabandSilent]
   id: BaseXenoArtifactStructure
   name: artifact
   abstract: true

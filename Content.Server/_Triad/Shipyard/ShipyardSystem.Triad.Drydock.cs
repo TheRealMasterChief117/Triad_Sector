@@ -32,6 +32,7 @@ using Content.Server.StationRecords;
 using Content.Shared.Chat;
 using Content.Shared.Chemistry.Components.SolutionManager;
 using Content.Shared.Materials;
+using Content.Shared.Materials.OreSilo;
 using Content.Shared.Radio;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
@@ -2203,7 +2204,8 @@ public sealed partial class ShipyardSystem
 
         foreach ((var ent, var taxedComp) in taxedEntities)
         {
-            if (_materialStorageQuery.TryComp(ent, out var materialStorage))
+            if (_materialStorageQuery.TryComp(ent, out var materialStorage) 
+                && (!TryComp<OreSiloClientComponent>(ent, out var siloClient) || siloClient.Silo == null))
             {
                 var matStorage = materialStorage.Storage;
 

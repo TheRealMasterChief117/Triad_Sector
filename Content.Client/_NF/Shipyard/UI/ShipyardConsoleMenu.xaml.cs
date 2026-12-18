@@ -753,7 +753,13 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         PopulateImpounds();
         PopulateOffers();
         _operationRunning = state.Drydock.StoreProgressPercent != null;
-        PopulateBerths(state.Drydock.Berths, canRetrieve: state.IsTargetIdPresent && state.ShipDeedTitle == null && !state.FreeListings && state.Drydock.ShipsOut.Count < _maxShipsOut);
+        PopulateBerths(state.Drydock.Berths, canRetrieve: state.IsTargetIdPresent && state.ShipDeedTitle == null && !state.FreeListings);
+
+        var hasMaxShipsOut = state.Drydock.ShipsOut.Count >= _maxShipsOut;
+        RetrieveButton.Disabled = hasMaxShipsOut;
+        RetrieveButton.ToolTip = hasMaxShipsOut
+            ? Loc.GetString("shipyard-console-purchase-ship-out")
+            : null;
 
         PopulateBuyMenu(state.Drydock.BerthPrices);
 
@@ -1095,7 +1101,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
         // Shown only when it would work, so the one primary button here is always one that does.
         // A running retrieve redraws its figure on this button the next frame, if this is its ship.
-        RetrieveButton.Visible = _lastCanRetrieve && berth.OccupantShipId != null && berth.OccupantState == "Stored"
+        RetrieveButton.Visible = _lastCanRetrieve && berth.OccupantShipId != null && berth.OccupantState == "Stored";
             && CarrierRetrieves(berth.OccupantShipId); // Triad: carrier drydock
         DrawRetrieveButton(); // Triad
         _retrieve.InvalidateDrawn();

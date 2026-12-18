@@ -375,7 +375,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         EnsureComp<TagComponent>(shuttleUid);
         _tagSystem.TryAddTags(shuttleUid, vessel.Tags);
 
-        if (vessel.Classes.Contains(VesselClass.Capital) || _tagSystem.HasTag(shuttleUid, CrewedShuttleTag))
+        if (vessel.Classes.Contains(VesselClass.Crewed) || _tagSystem.HasTag(shuttleUid, CrewedShuttleTag))
             vessel.RequireCrew = true;
 
         if (vessel.RequireCrew)

@@ -165,6 +165,7 @@ public enum VesselClass : byte
     // Capabilities
     Expedition,
     Scrapyard,
+    Crewed,
     // General
     Salvage,
     Science,

@@ -127,6 +127,7 @@ drydock-admin-delete-ship = Delete ship record
 drydock-admin-delete-ship-confirm-title = Delete {$ship}
 drydock-admin-delete-ship-confirm-body = Are you sure? This [color=red]PERMANENTLY[/color] deletes the ship record for {$ship}.
 drydock-admin-delete-ship-confirm-button = Delete
+drydock-admin-delete-ship-tooltip-no-perms = You don't have permission to delete ships.
 drydock-admin-reason-placeholder = Reason
 drydock-admin-reason-tooltip = Logged with the next action.
 drydock-admin-move-character = Move to { $character }

@@ -1,11 +1,10 @@
-using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._NF.Bank;
 using Content.Server._NF.Shipyard.Systems;
 using Content.Server._Triad.Market;
+using Content.Server.Administration.Managers;
 using Content.Server.Database;
 using Content.Server.EUI;
 using Content.Server.GameTicking;
@@ -15,13 +14,11 @@ using Content.Shared._NF.Bank.Components;
 using Content.Shared._Triad.CCVar;
 using Content.Shared._Triad.Drydock.Admin;
 using Content.Shared._Triad.ShipSize;
+using Content.Shared.Administration;
 using Content.Shared.Eui;
 using Content.Shared.Preferences;
 using Robust.Server.Player;
 using Robust.Shared.Configuration;
-using Robust.Shared.GameObjects;
-using Robust.Shared.IoC;
-using Robust.Shared.Log;
 using Robust.Shared.Network;
 
 namespace Content.Server._Triad.Drydock.Admin;
@@ -34,6 +31,7 @@ namespace Content.Server._Triad.Drydock.Admin;
 public sealed partial class DrydockAdminEui : BaseEui
 {
     [Dependency] private DrydockStore _store = default!;
+    [Dependency] private IAdminManager _admins = default!;
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private IEntityManager _entMan = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
@@ -100,10 +98,14 @@ public sealed partial class DrydockAdminEui : BaseEui
 
     private Guid AdminId => Player.UserId.UserId;
 
-    // Taken from AdminLogsEui: messages to the client beside the state
-
     private void Send(EuiMessageBase message)
     {
+        if (!_admins.HasAdminFlag(Player, AdminFlags.Admin))
+        {
+            _sawmill.Warning($"{Player.Name} ({Player.UserId}) tried to use the drydock admin panel with no admin flag");
+            return;
+        }
+
         if (!IsShutDown)
             SendMessage(message);
     }
@@ -111,6 +113,12 @@ public sealed partial class DrydockAdminEui : BaseEui
     public override void HandleMessage(EuiMessageBase msg)
     {
         base.HandleMessage(msg);
+
+        if (!_admins.HasAdminFlag(Player, AdminFlags.Admin))
+        {
+            _sawmill.Warning($"{Player.Name} ({Player.UserId}) tried to use the drydock admin panel with no admin flag");
+            return;
+        }
 
         switch (msg)
         {
@@ -316,8 +324,15 @@ public sealed partial class DrydockAdminEui : BaseEui
             case DrydockAdminDeleteShipMessage delShip:
                 _ = Act(async () =>
                 {
+                    if (!_admins.HasAdminFlag(Player, AdminFlags.DrydockAdmin))
+                    {
+                        var warningMsg = $"WARNING! {Player.Name} ({Player.UserId}) tried to use the drydock admin panel ship deletion with no drydock admin flag!";
+                        _sawmill.Warning(warningMsg);
+                        return "You do not permission to delete ship records.";
+                    }
+
                     if (_entMan.System<DrydockSystem>().IsShipLive(delShip.ShipGuid))
-                        return "Refused: a live grid still carries this hull this round.";
+                        return "A live grid still carries this ship this round.";
 
                     var header = await _store.GetShipHeader(delShip.ShipGuid);
                     var outcome = await _store.TryDeleteShip(delShip.ShipGuid, AdminId, RoundForAudit(), Clean(delShip.Reason));

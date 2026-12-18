@@ -5,12 +5,6 @@ using Robust.Shared.Console;
 
 namespace Content.Server._Triad.Drydock.Admin;
 
-/// <summary>
-/// Opens the drydock admin panel for the admin who ran it. The Admin menu's Drydock button runs this
-/// by name, and must stay a classic console command: the button's visibility check reads the command
-/// list <c>AdminManager.UpdateAdminStatus</c> sends the client, which carries classic commands only,
-/// so a Toolshed command hides the button from every admin but a host.
-/// </summary>
 [AdminCommand(AdminFlags.Admin)]
 public sealed class DrydockAdminCommand : IConsoleCommand
 {

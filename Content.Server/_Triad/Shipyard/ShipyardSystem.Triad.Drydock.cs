@@ -116,7 +116,6 @@ public sealed partial class ShipyardSystem
         if (hit != DrydockBerthLimitHit.Class)
             return false;
 
-        DenyWithReason(player, uid, component, Loc.GetString("drydock-error-purchase-class-full", ("class", sizeClass.ToString())));
         return true;
     }
 
@@ -165,21 +164,49 @@ public sealed partial class ShipyardSystem
         if (!_configManager.GetCVar(TriadCCVars.DrydockEnabled))
             return;
 
-        if (!TryComp<ShipOwnershipComponent>(ev.Shuttle, out var ownership))
+        if (!ev.ShouldBuyBerth)
             return;
+
+        RunDrydockVerb(ev.Purchaser, ev.Purchaser, DrydockConsoleVerb.BuyBerth,
+            "give berth on shuttle purchase", () => TryGrantBerthOnShuttlePurchase(ev));
+    }
+
+    private async Task<bool> TryGrantBerthOnShuttlePurchase(ShipyardShuttlePurchaseEvent ev)
+    {
+        if (!TryComp<ShipOwnershipComponent>(ev.Shuttle, out var ownership))
+            return false;
 
         if (TryComp<ShuttleDeedComponent>(ev.Shuttle, out var deed) && deed.PurchasedWithVoucher
             || HasComp<ShipSavingBlacklistComponent>(ev.Shuttle))
         {
-            return;
+            return false;
         }
+
+        var ownerNetId = ownership.OwnerUserId;
+        if (!_prefManager.TryGetCachedPreferences(ownerNetId, out var preferences))
+            return false;
 
         // The class the listing quoted and the purchase handler required: the vessel's table row,
         // falling back to the grid only for a vessel with none. The purchase stamps the vessel id
         // before raising this event.
         var vesselId = TryComp<VesselComponent>(ev.Shuttle, out var vessel) ? vessel.VesselId.Id : null;
         if (!TryGetPurchaseBerthClass(vesselId, ev.Shuttle, out var sizeClass))
-            return;
+            return false;
+
+        var slots = await _drydockStore.GetBerths(ownerNetId.UserId);
+
+        // Check if a free berth of a valid size already exists
+        foreach (var slot in slots)
+        {
+            if (slot.Occupant != null)
+                continue;
+
+            if (slot.Berth.CharacterIndex != null && slot.Berth.CharacterIndex != preferences.SelectedCharacterIndex)
+                continue;
+
+            if (ShipSizeRules.Fits(sizeClass.ToString(), slot.Berth.MaxSizeClass))
+                return false;
+        }
 
         var owner = ownership.OwnerUserId.UserId;
         var price = DrydockBerthPrice(sizeClass);
@@ -188,7 +215,9 @@ public sealed partial class ShipyardSystem
         var kind = DrydockBerthKind.Granted;
         if (price > 0)
         {
-            if (_bank.TryBankWithdraw(ev.Purchaser, price, new MarketRecord { Kind = MarketTransactionKind.DrydockBerth }))
+            if (_bank.TryBankWithdraw(ev.Purchaser,
+                    price,
+                    new MarketRecord { Kind = MarketTransactionKind.DrydockBerth }))
             {
                 paid = price;
                 kind = DrydockBerthKind.Purchased;
@@ -196,11 +225,13 @@ public sealed partial class ShipyardSystem
             }
             else
             {
-                Log.Warning($"Drydock: {ToPrettyString(ev.Purchaser)} bought {ToPrettyString(ev.Shuttle)} but could not pay the {price} berth fee after the vessel; berth granted free.");
+                Log.Warning(
+                    $"Drydock: {ToPrettyString(ev.Purchaser)} bought {ToPrettyString(ev.Shuttle)} but could not pay the {price} berth fee after the vessel; berth granted free.");
             }
         }
 
         _ = GrantPurchasedBerthAsync(owner, _drydock.CharacterOf(ev.Purchaser), sizeClass, kind, paid, ev.Purchaser);
+        return true;
     }
 
     private async Task GrantPurchasedBerthAsync(Guid owner, int? character, ShipSizeClass sizeClass, DrydockBerthKind kind, int paid, EntityUid purchaser)

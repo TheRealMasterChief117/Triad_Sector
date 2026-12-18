@@ -166,7 +166,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             return;
         }
 
-        if (voucher is null && RefuseShipAlreadyOut(shipyardConsoleUid, component, player)) // Triad: one civilian ship out per account
+        if (voucher is null && RefuseShipAlreadyOut(shipyardConsoleUid, component, player)) // Triad: two ships out per account
             return; // Triad
 
         if (!TryPurchaseShuttle(station, vessel.ShuttlePath, out var shuttleUidOut, vessel.PriorityDockTag))
@@ -224,11 +224,6 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         else
         {
             var berthPrice = DrydockPurchaseBerthPrice(vessel, shuttleUid); // Triad: drydock, quote == charge
-            if (RefuseFullBerthClass(shipyardConsoleUid, component, player, vessel, shuttleUid)) // Triad
-            {
-                Del(shuttleUid);
-                return;
-            }
 
             if (bank.Balance <= vessel.Price + berthPrice) // Triad: drydock, berth included
             {
@@ -247,6 +242,8 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
                 return;
             }
         }
+
+        var shouldBuyBerth = !RefuseFullBerthClass(shipyardConsoleUid, component, player, vessel, shuttleUid) && !voucherUsed;
 
         // Add company information to the shuttle from the ID card or voucher
         AddCompanyInformation(targetId, shuttleUid); // Triad, generic method for adding company info
@@ -407,7 +404,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             );
         }
 
-        var purchaseEv = new ShipyardShuttlePurchaseEvent(shuttleUid, player); // Mono: half of this shit could be an event.
+        var purchaseEv = new ShipyardShuttlePurchaseEvent(shuttleUid, player, shouldBuyBerth); // Mono: half of this shit could be an event.
         RaiseLocalEvent(purchaseEv);
         RefreshState(shipyardConsoleUid, bank.Balance, true, name, sellValue, targetId, (ShipyardConsoleUiKey)args.UiKey, voucherUsed);
         KickDrydockRefresh(shipyardConsoleUid, component, player, (ShipyardConsoleUiKey)args.UiKey); // Triad: drydock tab

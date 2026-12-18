@@ -1,11 +1,9 @@
-// Triad: drydock tab.
 using System.Text;
 using Content.Client.Stylesheets;
 using Content.Shared._Triad.Drydock;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
-using Robust.Shared.Maths;
 using Robust.Shared.Utility;
 
 namespace Content.Client._Triad.Shipyard.UI;

@@ -102,6 +102,7 @@ shipyard-console-transfer-no-room = · {$class} · no free berth fits
 shipyard-console-transfer-minutes-left = {$minutes} m left
 shipyard-console-transfer-seconds-left = {$seconds} s left
 shipyard-console-transfer-escrow = offered to {$name}
+shipyard-console-transfer-escrow-short = offering
 shipyard-console-transfer-someone = another captain
 shipyard-console-transfer-picker-title = Transfer {$ship}
 shipyard-console-transfer-picker-placeholder = Captain's name

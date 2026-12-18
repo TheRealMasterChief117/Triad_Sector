@@ -51,9 +51,8 @@ public sealed partial class ShipyardConsoleMenu
             CarrierBanner.Text = _carrierHostTooSmall
                 ? Loc.GetString("shipyard-console-carrier-host-note", ("min", DrydockText.Class(_carrierMinHostClass)))
                 : Loc.GetString("shipyard-console-carrier-banner", ("max", DrydockText.Class(_carrierMaxClass)));
+            Tabs.SetTabTitle(1, Loc.GetString("shipyard-console-tab-carrier"));
         }
-
-        Tabs.SetTabTitle(1, Loc.GetString("shipyard-console-tab-carrier"));
 
         BuyBerthButton.Visible = !_carrier;
         Impounds.Visible = !_carrier;

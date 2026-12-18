@@ -350,8 +350,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         _lastElapsed = elapsed;
         foreach (var (label, seconds) in _offerClocks)
             label.Text = DrydockText.Left(seconds - elapsed);
-        foreach (var (row, seconds) in _escrowRows)
-            row.SetTimeLeft(seconds - elapsed);
+        foreach (var (row, _) in _escrowRows)
+            row.SetEscrowText();
         if (_selectedBerth is { OccupantTransferId: not null } escrow)
             DrawBerthStatus(escrow, elapsed);
         if (_retrieveCooldownSeconds != null && !_retrieve.Active) // Triad

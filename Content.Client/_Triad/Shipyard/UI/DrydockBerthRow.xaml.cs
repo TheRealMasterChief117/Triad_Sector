@@ -60,11 +60,10 @@ public sealed partial class DrydockBerthRow : PanelContainer
             // the ship until the offer is answered, withdrawn, or expires, so the menu is gone
             // rather than full of greyed entries.
             PanelOverride = EscrowFrame;
-            _escrowText = Loc.GetString("shipyard-console-transfer-escrow",
-                ("name", berth.OccupantOfferedTo ?? Loc.GetString("shipyard-console-transfer-someone")));
+            _escrowText = Loc.GetString("shipyard-console-transfer-escrow-short");
             CancelButton.Visible = true;
             MenuButton.Visible = false;
-            SetTimeLeft(berth.OccupantOfferSecondsLeft ?? 0);
+            SetEscrowText();
         }
         else if (berth.OccupantShipId == null && incomingShipName != null)
         {
@@ -110,19 +109,14 @@ public sealed partial class DrydockBerthRow : PanelContainer
         PanelOverride = _selected ? SelectedFrame : _hovered ? HoverFrame : _restFrame;
     }
 
-    /// <summary>Redraws the escrow clock. The menu ticks this once a second from the last state it received.</summary>
-    public void SetTimeLeft(int seconds)
+    public void SetEscrowText()
     {
         if (_escrowText == null)
             return;
 
-        DrawOccupant($"{_escrowText} · {DrydockText.Left(seconds)}");
+        DrawOccupant(_escrowText);
     }
 
-    /// <summary>
-    /// The ship in the berth: its name in bold, then its class and whatever the row has to add
-    /// about it in the dim colour. An empty berth says so in the empty colour and nothing else.
-    /// </summary>
     private void DrawOccupant(string? trailing)
     {
         var msg = new FormattedMessage();

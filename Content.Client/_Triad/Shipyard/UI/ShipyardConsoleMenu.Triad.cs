@@ -21,11 +21,14 @@ public sealed partial class ShipyardConsoleMenu
         if (cooldown == null)
             _retrieveCooldownSeconds = null;
 
-        RetrieveButton.Disabled = _retrieve.Active || _operationRunning || cooldown != null;
+        RetrieveButton.Disabled = _retrieve.Active || _operationRunning || cooldown != null || _reachesMaxShips;
         RetrieveButton.Text = cooldown is { } left
             ? Loc.GetString("shipyard-console-retrieve-cooldown-button", ("time", DrydockText.Left(left)))
             : Loc.GetString("shipyard-console-retrieve-button");
         RetrieveButton.ToolTip = cooldown != null ? Loc.GetString("shipyard-console-retrieve-cooldown-tooltip") : null;
+
+        if (_reachesMaxShips)
+            RetrieveButton.ToolTip = Loc.GetString("shipyard-console-purchase-ship-out");
     }
 
     /// <summary>Carrier drydock state from the last update.</summary>

@@ -103,6 +103,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
     private int _maxShipsOut;
 
+    private bool _reachesMaxShips;
+
     // Triad: legacy import, the same pair for the import rows. An import is not sliced and reports
     // nothing, so its timer runs uninterrupted from the moment the payload is sent, which is after
     // the confirm and the file read rather than at the press, and its button keeps the dots.
@@ -748,19 +750,16 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         _escrowRows.Clear();
         _lastReissueShips = state.Drydock.CanReissueToCard && !state.Drydock.CarrierDrydock ? state.Drydock.ShipsOut : null;
         PopulateDeedShip(state.Drydock.DeedShip, state.Drydock.StoreProgressPercent);
+
         // A pending reclaim lasts only while the ship is still in the lot and can still be paid for.
         _reclaiming = _lastImpounded.FirstOrDefault(s => s.ShipId == _reclaiming?.ShipId && s.Redeemable && s.Fee <= _lastBalance);
         PopulateImpounds();
         PopulateOffers();
+
         _operationRunning = state.Drydock.StoreProgressPercent != null;
+        _reachesMaxShips = state.Drydock.ShipsOut.Count >= _maxShipsOut;
+
         PopulateBerths(state.Drydock.Berths, canRetrieve: state.IsTargetIdPresent && state.ShipDeedTitle == null && !state.FreeListings);
-
-        var hasMaxShipsOut = state.Drydock.ShipsOut.Count >= _maxShipsOut;
-        RetrieveButton.Disabled = hasMaxShipsOut;
-        RetrieveButton.ToolTip = hasMaxShipsOut
-            ? Loc.GetString("shipyard-console-purchase-ship-out")
-            : null;
-
         PopulateBuyMenu(state.Drydock.BerthPrices);
 
         BerthSummaryLabel.Text = Loc.GetString("shipyard-console-berths-free", ("free", _freeBerths.Count), ("total", state.Drydock.Berths.Count));

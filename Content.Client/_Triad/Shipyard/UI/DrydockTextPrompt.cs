@@ -7,9 +7,8 @@ using Robust.Shared.Utility;
 namespace Content.Client._Triad.Shipyard.UI;
 
 /// <summary>
-/// A sentence, a field, and a button that stays locked until the field passes. The sale
-/// confirmation (type the ship's name) and the rename (a name in the allowed shape) are both
-/// this. The instructions sit in the field as its placeholder and vanish on the first keystroke;
+/// A sentence, a field, and a button that stays locked until the field passes, as the rename
+/// uses it. The instructions sit in the field as its placeholder and vanish on the first keystroke;
 /// the server applies the same rule again on receipt.
 /// </summary>
 public sealed class DrydockTextPrompt : FancyWindow
@@ -21,7 +20,7 @@ public sealed class DrydockTextPrompt : FancyWindow
     private readonly int? _maxLength;
 
     /// <param name="body">The sentence above the field, as markup, or null.</param>
-    /// <param name="warning">A second line in the warning colour, or null. "Cannot be undone." on the sale.</param>
+    /// <param name="warning">A second line in the warning colour, or null.</param>
     /// <param name="destructive">Draws the verb in the caution red rather than the action blue.</param>
     public DrydockTextPrompt(
         string title,

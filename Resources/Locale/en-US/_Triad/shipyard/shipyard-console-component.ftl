@@ -119,7 +119,6 @@ shipyard-console-transfer-your-ship = Your ship
 shipyard-console-sell-title = Sell {$ship}
 shipyard-console-sell-body = {$ship} sells for [bold]{$price}[/bold], {$percent}% of its {$appraisal} appraisal. Berth #{$berth} is freed.
 shipyard-console-sell-warning = Cannot be undone.
-shipyard-console-sell-placeholder = Type {$ship} to confirm
 shipyard-console-sell-button = Sell
 shipyard-console-delete-title = Delete {$ship}
 shipyard-console-delete-body = Are you sure? This [color=red]PERMANENTLY[/color] deletes your ship {$ship}. Berth #{$berth} is [color=yellow]NOT[/color] deleted.
@@ -161,7 +160,6 @@ shipyard-console-impound-unaffordable = Not enough funds: reclaiming it costs {$
 shipyard-console-abandon-title = Abandon {$ship}
 shipyard-console-abandon-body = The ship {$ship} will relinquished to the authorities instead of paying the release fee. You are not compensated for this action.
 shipyard-console-abandon-warning = Cannot be undone.
-shipyard-console-abandon-placeholder = Type {$ship} to confirm
 shipyard-console-abandon-button = Abandon
 
 shipyard-console-import-button = Import

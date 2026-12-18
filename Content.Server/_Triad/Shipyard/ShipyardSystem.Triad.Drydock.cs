@@ -378,7 +378,7 @@ public sealed partial class ShipyardSystem
         if (args.Actor is not { Valid: true } player)
             return;
 
-        RunDrydockVerb(uid, player, DrydockConsoleVerb.Sell, $"sale of {args.ShipId} at", () => TrySellStoredShip(uid, component, player, args.ShipId, args.TypedName, (ShipyardConsoleUiKey)args.UiKey));
+        RunDrydockVerb(uid, player, DrydockConsoleVerb.Sell, $"sale of {args.ShipId} at", () => TrySellStoredShip(uid, component, player, args.ShipId, (ShipyardConsoleUiKey)args.UiKey));
     }
 
     [SubscribeLocalEvent]
@@ -423,7 +423,7 @@ public sealed partial class ShipyardSystem
         if (args.Actor is not { Valid: true } player)
             return;
 
-        RunDrydockVerb(uid, player, DrydockConsoleVerb.Abandon, $"abandon of {args.ShipId} at", () => TryAbandonShip(uid, component, player, args.ShipId, args.TypedName, (ShipyardConsoleUiKey)args.UiKey));
+        RunDrydockVerb(uid, player, DrydockConsoleVerb.Abandon, $"abandon of {args.ShipId} at", () => TryAbandonShip(uid, component, player, args.ShipId, (ShipyardConsoleUiKey)args.UiKey));
     }
 
     [SubscribeLocalEvent]
@@ -2326,10 +2326,9 @@ public sealed partial class ShipyardSystem
     }
 
     /// <summary>
-    /// Sells a stored ship. The typed name must match exactly. Money is paid after the row is
-    /// marked sold.
+    /// Sells a stored ship. Money is paid after the row is marked sold.
     /// </summary>
-    internal async Task<(bool Sold, int Price, bool Paid)> TrySellStoredShip(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, Guid shipId, string typedName, ShipyardConsoleUiKey uiKey)
+    internal async Task<(bool Sold, int Price, bool Paid)> TrySellStoredShip(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, Guid shipId, ShipyardConsoleUiKey uiKey)
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.Sell;
 
@@ -2370,12 +2369,6 @@ public sealed partial class ShipyardSystem
         if (header.State != DrydockShipState.Stored)
         {
             DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-ship-not-stored"));
-            return (false, 0, false);
-        }
-
-        if (!TypedNameMatches(typedName, header.ShipName))
-        {
-            DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-name-mismatch"));
             return (false, 0, false);
         }
 
@@ -2569,10 +2562,9 @@ public sealed partial class ShipyardSystem
     }
 
     /// <summary>
-    /// Gives up an impounded ship for nothing. The typed name must match, and locked impounds are
-    /// refused.
+    /// Gives up an impounded ship for nothing. Locked impounds are refused.
     /// </summary>
-    internal async Task<bool> TryAbandonShip(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, Guid shipId, string typedName, ShipyardConsoleUiKey uiKey)
+    internal async Task<bool> TryAbandonShip(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, Guid shipId, ShipyardConsoleUiKey uiKey)
     {
         const DrydockConsoleVerb verb = DrydockConsoleVerb.Abandon;
 
@@ -2591,12 +2583,6 @@ public sealed partial class ShipyardSystem
         if (!header.ImpoundRedeemable)
         {
             DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-impound-locked"));
-            return false;
-        }
-
-        if (!TypedNameMatches(typedName, header.ShipName))
-        {
-            DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-name-mismatch"));
             return false;
         }
 
@@ -2864,12 +2850,6 @@ public sealed partial class ShipyardSystem
         {
             Log.Error($"Drydock: state refresh after a refusal at {ToPrettyString(uid)} threw: {e.Message}");
         }
-    }
-
-    /// <summary>Whether a typed confirmation exactly matches the ship's name.</summary>
-    public static bool TypedNameMatches(string typedName, string shipName)
-    {
-        return string.Equals(typedName.Trim(), shipName.Trim(), StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -33,7 +33,6 @@ drydock-error-no-station = This console is not on a station.
 drydock-error-no-bank = Error: You have no filed bank account.
 drydock-error-funds = Not enough funds, it costs {$price}.
 drydock-error-interrupted = Operation interrupted before it finished.
-drydock-error-name-mismatch = The typed name does not match the ship's name.
 
 ## Cards
 

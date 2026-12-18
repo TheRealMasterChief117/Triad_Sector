@@ -96,17 +96,15 @@ public sealed class ShipyardConsoleDeclineTransferMessage : BoundUserInterfaceMe
     }
 }
 
-/// <summary>Sells a stored ship. The server checks the typed name matches before paying.</summary>
+/// <summary>Sells a stored ship.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleSellStoredShipMessage : BoundUserInterfaceMessage
 {
     public readonly Guid ShipId;
-    public readonly string TypedName;
 
-    public ShipyardConsoleSellStoredShipMessage(Guid shipId, string typedName)
+    public ShipyardConsoleSellStoredShipMessage(Guid shipId)
     {
         ShipId = shipId;
-        TypedName = typedName;
     }
 }
 
@@ -152,19 +150,15 @@ public sealed class ShipyardConsoleRedeemImpoundMessage : BoundUserInterfaceMess
     }
 }
 
-/// <summary>
-/// Gives up an impounded ship instead of paying. The server checks the typed name matches first.
-/// </summary>
+/// <summary>Gives up an impounded ship instead of paying.</summary>
 [Serializable, NetSerializable]
 public sealed class ShipyardConsoleAbandonShipMessage : BoundUserInterfaceMessage
 {
     public readonly Guid ShipId;
-    public readonly string TypedName;
 
-    public ShipyardConsoleAbandonShipMessage(Guid shipId, string typedName)
+    public ShipyardConsoleAbandonShipMessage(Guid shipId)
     {
         ShipId = shipId;
-        TypedName = typedName;
     }
 }
 

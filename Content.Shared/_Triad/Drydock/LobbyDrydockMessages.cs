@@ -17,10 +17,9 @@ public sealed class LobbyDrydockBerthInfoResponse(List<DrydockBerthInfo> berths)
 }
 
 [Serializable, NetSerializable]
-public sealed class LobbyDrydockDeleteShipMessage(Guid shipId, string confirmText) : EntityEventArgs
+public sealed class LobbyDrydockDeleteShipMessage(Guid shipId) : EntityEventArgs
 {
     public Guid ShipId = shipId;
-    public string ConfirmText = confirmText;
 }
 
 [Serializable, NetSerializable]

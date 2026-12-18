@@ -1,6 +1,5 @@
 ﻿using System.Threading.Tasks;
 using System.Linq;
-using Content.Server._NF.Shipyard.Systems;
 using Content.Server.Administration.Logs;
 using Content.Server.Chat.Managers;
 using Content.Server.Database;
@@ -64,7 +63,7 @@ public sealed partial class LobbyDrydockSystem : EntitySystem
 
     private async Task DeleteShip(LobbyDrydockDeleteShipMessage ev, ICommonSession player)
     {
-        var (success, shipName) = await TryDeleteStoredShip(player, ev.ShipId, ev.ConfirmText);
+        var (success, shipName) = await TryDeleteStoredShip(player, ev.ShipId);
 
         if (!success)
             _adminLogger.Add(LogType.ShipYardUsage, LogImpact.Medium, $"{player} could not delete their ship {shipName} (ID: {ev.ShipId}) from the lobby interface");
@@ -145,7 +144,7 @@ public sealed partial class LobbyDrydockSystem : EntitySystem
         }
     }
 
-    internal async Task<(bool success, string shipName)> TryDeleteStoredShip(ICommonSession player, Guid shipId, string typedName)
+    internal async Task<(bool success, string shipName)> TryDeleteStoredShip(ICommonSession player, Guid shipId)
     {
         var header = await _drydockStore.GetShipHeader(shipId);
         var owner = player.UserId.UserId;
@@ -163,9 +162,6 @@ public sealed partial class LobbyDrydockSystem : EntitySystem
             return (false, shipName);
 
         if (header.State != DrydockShipState.Stored)
-            return (false, shipName);
-
-        if (!ShipyardSystem.TypedNameMatches(typedName, shipName))
             return (false, shipName);
 
         var result = await _drydockStore.TryDeleteShip(shipId, owner, _gameTicker.RoundIdOrNull, DeleteReason);

@@ -397,7 +397,7 @@ public sealed partial class DrydockShipWindow : FancyWindow, ILinkClickHandler, 
             Loc.GetString("drydock-admin-delete-ship"),
             ship.LiveThisRound ? Loc.GetString("drydock-admin-live") : null,
             !ship.LiveThisRound,
-            () => Act(new DrydockAdminDeleteShipMessage { ShipGuid = ship.ShipGuid, Reason = Reason() }),
+            () => OpenDeleteConfirm(ship),
             DividerAbove: true));
 
         return items;
@@ -451,6 +451,17 @@ public sealed partial class DrydockShipWindow : FancyWindow, ILinkClickHandler, 
         }
 
         return items;
+    }
+
+    private void OpenDeleteConfirm(DrydockAdminShipDto ship)
+    {
+        new DrydockConfirmPrompt(
+            Loc.GetString("drydock-admin-delete-ship-confirm-title", ("ship", ship.Name)),
+            Loc.GetString("drydock-admin-delete-ship-confirm-body", ("ship", ship.Name)),
+            Loc.GetString("drydock-admin-delete-ship-confirm-button"),
+            () => Act(new DrydockAdminDeleteShipMessage { ShipGuid = ship.ShipGuid, Reason = Reason() }),
+            Loc.GetString("shipyard-console-sell-warning"),
+            destructive: true).OpenCentered();
     }
 
     private void OpenImpoundDialog(DrydockAdminShipViewDto view)

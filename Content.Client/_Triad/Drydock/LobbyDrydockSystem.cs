@@ -87,12 +87,12 @@ public sealed partial class LobbyDrydockSystem : EntitySystem
         RaiseNetworkEvent(ev);
     }
 
-    public void SendDeleteShipMessage(Guid shipId, string typed)
+    public void SendDeleteShipMessage(Guid shipId)
     {
         if (_state.CurrentState is not LobbyState)
             return;
 
-        var ev = new LobbyDrydockDeleteShipMessage(shipId, typed);
+        var ev = new LobbyDrydockDeleteShipMessage(shipId);
         RaiseNetworkEvent(ev);
     }
 

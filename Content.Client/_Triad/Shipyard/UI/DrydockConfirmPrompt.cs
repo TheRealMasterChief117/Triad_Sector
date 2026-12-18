@@ -6,14 +6,12 @@ using Robust.Shared.Utility;
 namespace Content.Client._Triad.Shipyard.UI;
 
 /// <summary>
-/// A sentence and two buttons. <see cref="DrydockTextPrompt"/> is the same shape with a field in it,
-/// and the field is the point there: sale and rename both need something typed before they commit.
-/// An import needs no such gate, because nothing it does is destructive to something the player
-/// cannot get back by retrieving the ship.
+/// A sentence, an optional warning line and two buttons. <see cref="DrydockTextPrompt"/> is the same
+/// shape with a field in it.
 /// </summary>
 public sealed class DrydockConfirmPrompt : FancyWindow
 {
-    public DrydockConfirmPrompt(string title, string body, string confirmLabel, Action onConfirm)
+    public DrydockConfirmPrompt(string title, string body, string confirmLabel, Action onConfirm, string? warning = null, bool destructive = false)
     {
         Title = title;
         // NaN height measures the contents; a fixed zero would clip them.
@@ -25,7 +23,12 @@ public sealed class DrydockConfirmPrompt : FancyWindow
         text.SetMessage(FormattedMessage.FromMarkupPermissive(body));
         column.AddChild(text);
 
+        if (warning != null)
+            column.AddChild(new Label { Text = warning, Modulate = DrydockText.Warning, Margin = new Thickness(0, 10, 0, 0) });
+
         var confirm = new Button { Text = confirmLabel, StyleClasses = { "ButtonSquare" }, MinWidth = 110, HorizontalAlignment = HAlignment.Left };
+        if (destructive)
+            confirm.StyleClasses.Add("ButtonCaution");
         var cancel = new Button { Text = Loc.GetString("shipyard-console-prompt-cancel"), StyleClasses = { "ButtonSquare" }, MinWidth = 90, HorizontalAlignment = HAlignment.Right };
 
         confirm.OnPressed += _ =>

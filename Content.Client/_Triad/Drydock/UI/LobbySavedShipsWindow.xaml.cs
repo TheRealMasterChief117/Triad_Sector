@@ -45,7 +45,7 @@ public sealed partial class LobbySavedShipsWindow : FancyWindow
 
     private bool _exportReplied;
 
-    public event Action<Guid, string>? OnDeleteShip;
+    public event Action<Guid>? OnDeleteShip;
     public event Action<Guid>? OnExportShip;
     public event Action<Guid, int>? OnTransferShip;
 
@@ -342,16 +342,13 @@ public sealed partial class LobbySavedShipsWindow : FancyWindow
 
     private void OpenDeletePrompt(Guid shipId, string shipName, int berthId)
     {
-        var newPrompt = new DrydockTextPrompt(
+        var newPrompt = new DrydockConfirmPrompt(
             Loc.GetString("shipyard-console-delete-title", ("ship", shipName)),
             Loc.GetString("shipyard-console-delete-body", ("ship", shipName), ("berth", berthId)),
-            Loc.GetString("shipyard-console-sell-warning"),
-            Loc.GetString("shipyard-console-sell-placeholder", ("ship", shipName)), // Uses the sell placeholders since they fit
             Loc.GetString("shipyard-console-delete-button"),
-            typed => string.Equals(typed.Trim(), shipName, StringComparison.Ordinal),
-            null,
-            destructive: true,
-            typed => OnDeleteShip?.Invoke(shipId, typed.Trim()));
+            () => OnDeleteShip?.Invoke(shipId),
+            Loc.GetString("shipyard-console-sell-warning"),
+            destructive: true);
 
         newPrompt.OpenCentered();
         _openWindows.Add(newPrompt);

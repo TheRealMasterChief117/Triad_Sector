@@ -69,11 +69,11 @@ public sealed partial class ShipyardConsoleBoundUserInterface : BoundUserInterfa
         _menu.OnCancelTransfer += transferId => SendMessage(new ShipyardConsoleCancelTransferMessage(transferId));
         _menu.OnAcceptTransfer += transferId => SendMessage(new ShipyardConsoleAcceptTransferMessage(transferId));
         _menu.OnDeclineTransfer += transferId => SendMessage(new ShipyardConsoleDeclineTransferMessage(transferId));
-        _menu.OnSellStoredShip += (shipId, typed) => SendMessage(new ShipyardConsoleSellStoredShipMessage(shipId, typed));
+        _menu.OnSellStoredShip += shipId => SendMessage(new ShipyardConsoleSellStoredShipMessage(shipId));
         _menu.OnRenameStoredShip += (shipId, name) => SendMessage(new ShipyardConsoleRenameStoredShipMessage(shipId, name));
         _menu.OnMoveStoredShip += (shipId, berthId) => SendMessage(new ShipyardConsoleMoveStoredShipMessage(shipId, berthId));
         _menu.OnRedeemImpound += (shipId, berthId) => SendMessage(new ShipyardConsoleRedeemImpoundMessage(shipId, berthId));
-        _menu.OnAbandonShip += (shipId, typed) => SendMessage(new ShipyardConsoleAbandonShipMessage(shipId, typed));
+        _menu.OnAbandonShip += shipId => SendMessage(new ShipyardConsoleAbandonShipMessage(shipId));
         _menu.OnReissueDeed += ship => SendMessage(new ShipyardConsoleReissueDeedMessage(ship)); // Triad: deed reissue
         var targetIdButton = _menu.FindControl<Button>("TargetIdButton");
         if (targetIdButton != null)

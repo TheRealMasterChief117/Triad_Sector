@@ -39,9 +39,9 @@ public sealed partial class LobbySavedShipsUIController : UIController, IOnSyste
         _system?.RequestBerthInfo();
     }
 
-    private void SendDeleteShipMessage(Guid shipId, string typed)
+    private void SendDeleteShipMessage(Guid shipId)
     {
-        _system?.SendDeleteShipMessage(shipId, typed);
+        _system?.SendDeleteShipMessage(shipId);
     }
 
     private void SendExportShipMessage(Guid shipId)

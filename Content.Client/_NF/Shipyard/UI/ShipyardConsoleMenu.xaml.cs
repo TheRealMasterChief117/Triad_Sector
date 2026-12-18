@@ -50,13 +50,12 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     public event Action<long>? OnCancelTransfer;
     public event Action<long>? OnAcceptTransfer;
     public event Action<long>? OnDeclineTransfer;
-    // Sell carries the name the player typed; the server compares it with the ship's own.
-    public event Action<Guid, string>? OnSellStoredShip;
+    public event Action<Guid>? OnSellStoredShip;
     public event Action<Guid, string>? OnRenameStoredShip;
     public event Action<Guid, int>? OnMoveStoredShip;
-    // The impound lot: reclaim names the berth to land in, abandon carries the typed name as sell does.
+    // The impound lot: reclaim names the berth to land in.
     public event Action<Guid, int>? OnRedeemImpound;
-    public event Action<Guid, string>? OnAbandonShip;
+    public event Action<Guid>? OnAbandonShip;
     // A reissue names the live hull; the server checks the account owns it and re-keys it to the card.
     public event Action<NetEntity>? OnReissueDeed;
 
@@ -1370,7 +1369,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         var basis = appraisal is > 0 ? appraisal.Value : price;
         var percent = basis > 0 ? (int)Math.Round(price * 100.0 / basis) : 100;
 
-        new DrydockTextPrompt(
+        new DrydockConfirmPrompt(
             Loc.GetString("shipyard-console-sell-title", ("ship", shipName)),
             Loc.GetString("shipyard-console-sell-body",
                 ("ship", shipName),
@@ -1378,13 +1377,10 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
                 ("percent", percent),
                 ("appraisal", BankSystemExtensions.ToSpesoString(basis)),
                 ("berth", berthId)),
-            Loc.GetString("shipyard-console-sell-warning"),
-            Loc.GetString("shipyard-console-sell-placeholder", ("ship", shipName)),
             Loc.GetString("shipyard-console-sell-button"),
-            typed => string.Equals(typed.Trim(), shipName, StringComparison.Ordinal),
-            null,
-            destructive: true,
-            typed => OnSellStoredShip?.Invoke(shipId, typed.Trim())).OpenCentered();
+            () => OnSellStoredShip?.Invoke(shipId),
+            Loc.GetString("shipyard-console-sell-warning"),
+            destructive: true).OpenCentered();
     }
 
     private void OpenTaxConfirmPrompt(Guid shipId, string shipName, int taxFee)
@@ -1570,16 +1566,13 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
 
     private void OpenAbandonPrompt(Guid shipId, string shipName)
     {
-        new DrydockTextPrompt(
+        new DrydockConfirmPrompt(
             Loc.GetString("shipyard-console-abandon-title", ("ship", shipName)),
             Loc.GetString("shipyard-console-abandon-body", ("ship", shipName)),
-            Loc.GetString("shipyard-console-abandon-warning"),
-            Loc.GetString("shipyard-console-abandon-placeholder", ("ship", shipName)),
             Loc.GetString("shipyard-console-abandon-button"),
-            typed => string.Equals(typed.Trim(), shipName, StringComparison.Ordinal),
-            null,
-            destructive: true,
-            typed => OnAbandonShip?.Invoke(shipId, typed.Trim())).OpenCentered();
+            () => OnAbandonShip?.Invoke(shipId),
+            Loc.GetString("shipyard-console-abandon-warning"),
+            destructive: true).OpenCentered();
     }
 
     private void PopulateOffers()

@@ -2242,8 +2242,8 @@ public sealed partial class ShipyardSystem
                         if (taxList.TryGetValue(reagentProto.DrydockTaxType, out var reagentTaxInfo))
                         {
                             // Cap the final tax fee
-                            var finalReagentFee = Math.Min(reagentTaxInfo.TotalTax + reagentFee, reagentProto.DrydockMaxTaxFee);
-                            taxList[reagentProto.DrydockTaxType] = (reagentTaxInfo.ItemAmount + 1, finalReagentFee);
+                            reagentFee = Math.Min(reagentTaxInfo.TotalTax + reagentFee, reagentProto.DrydockMaxTaxFee);
+                            taxList[reagentProto.DrydockTaxType] = (reagentTaxInfo.ItemAmount + 1, reagentFee);
                         }
                         else
                         {

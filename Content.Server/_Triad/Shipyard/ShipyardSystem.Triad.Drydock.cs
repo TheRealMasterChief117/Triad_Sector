@@ -2204,7 +2204,7 @@ public sealed partial class ShipyardSystem
 
         foreach ((var ent, var taxedComp) in taxedEntities)
         {
-            if (_materialStorageQuery.TryComp(ent, out var materialStorage) 
+            if (_materialStorageQuery.TryComp(ent, out var materialStorage)
                 && (!TryComp<OreSiloClientComponent>(ent, out var siloClient) || siloClient.Silo == null))
             {
                 var matStorage = materialStorage.Storage;
@@ -2243,7 +2243,7 @@ public sealed partial class ShipyardSystem
                 completedFees.Add(id);
             }
 
-            if (taxList.TryGetValue(taxedComp.TaxType, out var taxInfo))
+            if (taxList.TryGetValue(taxedComp.TaxType, out var taxInfo) && value > 0)
                 taxList[taxedComp.TaxType] = (taxInfo.ItemAmount + stackAmount, taxInfo.TotalTax + value);
             else if (value > 0)
                 taxList[taxedComp.TaxType] = (stackAmount, value);
@@ -2293,7 +2293,7 @@ public sealed partial class ShipyardSystem
 
             if (taxList.TryGetValue(taxType, out var currentTaxInfo))
             {
-                taxList[taxType] = (currentTaxInfo.ItemAmount + amount, flatFlee);
+                taxList[taxType] = (currentTaxInfo.ItemAmount + amount, currentTaxInfo.TotalTax + flatFlee);
             }
             else
             {

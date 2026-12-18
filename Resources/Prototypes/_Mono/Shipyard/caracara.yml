@@ -16,7 +16,6 @@
   guidebookPage: null
   class:
   - Salvage
-  - frigate
   engine:
   - plasma
 

@@ -14,7 +14,7 @@
   class:
   - Pursuit
   - Patrol
-  - Corvette
+  - Combat
   engine:
   - AME
 

@@ -157,10 +157,8 @@ public enum VesselSize : byte
 public enum VesselClass : byte
 {
     All, // Should not be used by ships, intended as a placeholder value to represent everything
-    // NFSD-specific categories
-    Capital,
+    // TDF-specific categories
     Detainment,
-    Detective,
     Fighter,
     Patrol,
     Pursuit,
@@ -179,15 +177,11 @@ public enum VesselClass : byte
     Medical,
     Civilian, // Service catch-all - reporter, legal, entertainment, misc. ships
     Kitchen,
-    // Antag ships
+    // Antag/combat stuff
     Syndicate,
     Pirate,
-    // Mono - combat factions
-    Corvette,
-    Frigate,
     Destroyer,
-    Cruiser,
-    // i doubt we'll ever get to cruisers
+    Combat
 }
 
 public enum VesselEngine : byte

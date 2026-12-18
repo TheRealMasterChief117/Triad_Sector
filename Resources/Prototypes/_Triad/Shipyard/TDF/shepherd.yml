@@ -10,7 +10,9 @@
   shuttlePath: /SharedMaps/_Triad/Shuttles/TDF/shepherd.yml
   guidebookPage: Null
   class:
-  - Frigate
+  - Combat
+  - Salvage
+  - Fighter
   engine:
   - Bananium
 

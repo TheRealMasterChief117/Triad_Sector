@@ -16,7 +16,7 @@
   guidebookPage: Null
   class:
   - Patrol
-  - Corvette
+  - Combat
   - Science
   - Salvage
   - Medical

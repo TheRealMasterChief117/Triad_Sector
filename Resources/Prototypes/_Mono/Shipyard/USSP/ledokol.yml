@@ -14,8 +14,7 @@
   shuttlePath: /SharedMaps/_Mono/Shuttles/USSP/Ledokol/ledokol.yml
   guidebookPage: Null
   class:
-  - Capital
-  - Frigate
+  - Combat
   - Medical
   - Chemistry
   engine:

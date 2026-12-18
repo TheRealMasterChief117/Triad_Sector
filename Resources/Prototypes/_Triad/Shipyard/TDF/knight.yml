@@ -14,7 +14,7 @@
   guidebookPage: Null
   class:
   - Patrol
-  - Frigate
+  - Combat
   engine:
   - Plasma
 

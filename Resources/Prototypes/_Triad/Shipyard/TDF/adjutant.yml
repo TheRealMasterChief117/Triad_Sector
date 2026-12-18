@@ -14,7 +14,7 @@
   guidebookPage: Null
   class:
   - Patrol
-  - Corvette
+  - Combat
   engine:
   - Bananium
 

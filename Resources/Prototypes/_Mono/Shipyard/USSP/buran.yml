@@ -12,7 +12,7 @@
   shuttlePath: /SharedMaps/_Mono/Shuttles/USSP/buran.yml
   guidebookPage: Null
   class:
-  - Frigate
+  - Combat
   engine:
   - AME
 

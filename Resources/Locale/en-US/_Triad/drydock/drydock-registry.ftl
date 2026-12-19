@@ -1,8 +1,8 @@
 drydock-registry-search-placeholder = Records
 drydock-registry-character-summary = Out {$out}, berths {$filled}/{$berths}
 drydock-registry-count = { $count ->
-    [one] {$count} character
-   *[other] {$count} characters
+    [one] {$count} record
+   *[other] {$count} records
 }
 drydock-registry-count-of = {$count}/{$max}
 drydock-registry-active-ships = Active ships
@@ -13,4 +13,5 @@ drydock-registry-no-berths = No berths owned
 drydock-registry-status-underway = Underway
 drydock-registry-status-storing = Storing
 drydock-registry-card-reason = Reason:
-drydock-registry-empty = No characters found.
+drydock-registry-empty = No records found.
+drydock-registry-flavor-left = SKR-OS Drydock Registry

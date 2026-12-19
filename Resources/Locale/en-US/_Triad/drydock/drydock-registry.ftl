@@ -1,12 +1,16 @@
-drydock-registry-title = Drydock Registry
-drydock-registry-search-placeholder = Character or ship name, or callsign
-drydock-registry-chip-All = All
-drydock-registry-chip-Stored = Stored
-drydock-registry-chip-Underway = Underway
-drydock-registry-chip-Impounded = Impounded
-drydock-registry-chip-Deregistered = Deregistered
-drydock-registry-status-transfer = Transfer pending
+drydock-registry-search-placeholder = Records
+drydock-registry-character-summary = Out {$out}, berths {$filled}/{$berths}
+drydock-registry-count = { $count ->
+    [one] {$count} character
+   *[other] {$count} characters
+}
+drydock-registry-count-of = {$count}/{$max}
+drydock-registry-active-ships = Active ships
+drydock-registry-berths = Berths filled
+drydock-registry-impounded = Impounded
+drydock-registry-no-active = No active ships
+drydock-registry-no-berths = No berths owned
+drydock-registry-status-underway = Underway
+drydock-registry-status-storing = Storing
 drydock-registry-card-reason = Reason:
-drydock-registry-owner-unrecorded = Unrecorded
-drydock-registry-empty = No ships match.
-drydock-registry-flavor-left = SKR-OS Drydock Registry
+drydock-registry-empty = No characters found.

@@ -1,69 +1,55 @@
-// Triad: the drydock registry, the shuttle records console's read-only view of the drydock.
 using System;
 using System.Collections.Generic;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._Triad.Drydock;
 
-/// <summary>
-/// Where a hull is, as a dock clerk would know it. Pending transfers and deregistered hulls are
-/// folded in: a transfer is a Stored hull with a flag, and a sold, destroyed or abandoned hull is
-/// Deregistered without saying which.
-/// </summary>
+/// <summary>Where a filed ship is, as shown to players.</summary>
 [Serializable, NetSerializable]
 public enum DrydockRegistryStatus : byte
 {
     Stored,
-    Underway,
     Impounded,
-    Deregistered,
 }
 
-/// <summary>One hull on the registry: nothing an account, an admin or the timeline would add.</summary>
+/// <summary>One character on the shuttle records console's drydock list. Never names an account.</summary>
 [Serializable, NetSerializable]
-public sealed record DrydockRegistryShipInfo(
-    Guid ShipGuid,
+public sealed record DrydockRegistryCharacter(
     string Name,
-    string? SizeClass,
-    // The character recorded as the hull's captain, or null for a hull not stored since the column shipped.
-    string? CaptainName,
-    DrydockRegistryStatus Status,
-    // Only while Stored.
-    int? BerthId,
-    bool TransferPending,
-    // Only while Impounded.
-    int ImpoundFee,
-    string? ImpoundReason);
+    List<DrydockRegistryActiveShip> ActiveShips,
+    List<DrydockRegistryBerth> Berths,
+    List<DrydockRegistryImpound> Impounds);
 
 [Serializable, NetSerializable]
-public sealed class DrydockRegistryRequestPageMessage : BoundUserInterfaceMessage
-{
-    public readonly string? Search;
-    public readonly DrydockRegistryStatus? Status;
-    public readonly int Page;
+public sealed record DrydockRegistryActiveShip(string Name, string SizeClass, bool Storing);
 
-    public DrydockRegistryRequestPageMessage(string? search, DrydockRegistryStatus? status, int page)
-    {
-        Search = search;
-        Status = status;
-        Page = page;
-    }
-}
-
-/// <summary>The page, sent to the viewer who asked for it rather than published as console state.</summary>
 [Serializable, NetSerializable]
-public sealed class DrydockRegistryPageMessage : BoundUserInterfaceMessage
-{
-    public readonly List<DrydockRegistryShipInfo> Ships;
-    public readonly int Total;
-    public readonly int Page;
-    public readonly int PageSize;
+public sealed record DrydockRegistryBerth(
+    int BerthId,
+    string MaxSizeClass,
+    // Null while the berth is empty.
+    string? ShipName,
+    string? ShipClass,
+    bool TransferPending);
 
-    public DrydockRegistryPageMessage(List<DrydockRegistryShipInfo> ships, int total, int page, int pageSize)
+[Serializable, NetSerializable]
+public sealed record DrydockRegistryImpound(string ShipName, int Fee, string? Reason);
+
+[Serializable, NetSerializable]
+public sealed class DrydockRegistryRequestMessage : BoundUserInterfaceMessage;
+
+/// <summary>The list, sent only to the viewer who asked for it.</summary>
+[Serializable, NetSerializable]
+public sealed class DrydockRegistryListMessage : BoundUserInterfaceMessage
+{
+    public readonly List<DrydockRegistryCharacter> Characters;
+
+    /// <summary>Ships a player can have out at once. 0 means unlimited.</summary>
+    public readonly int MaxShipsOut;
+
+    public DrydockRegistryListMessage(List<DrydockRegistryCharacter> characters, int maxShipsOut)
     {
-        Ships = ships;
-        Total = total;
-        Page = page;
-        PageSize = pageSize;
+        Characters = characters;
+        MaxShipsOut = maxShipsOut;
     }
 }

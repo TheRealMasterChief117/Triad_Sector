@@ -2078,34 +2078,28 @@ public sealed partial class DrydockStore
         }, ct);
     }
 
-    /// <summary>
-    /// A page of the drydock registry, most recent first. Searches captain and ship name, never the
-    /// account.
-    /// </summary>
-    public Task<(List<DrydockShip> Rows, int Total)> QueryRegistry(string? search, DrydockShipState[]? states, int page, int pageSize, CancellationToken ct = default)
+    /// <summary>Every berth of these accounts, and their ships that are still in play.</summary>
+    public Task<(List<DrydockBerth> Berths, List<DrydockShip> Ships)> GetFleets(IReadOnlyCollection<Guid> owners, CancellationToken ct = default)
     {
+        var ids = owners.Distinct().ToList();
+        if (ids.Count == 0)
+            return Task.FromResult((new List<DrydockBerth>(), new List<DrydockShip>()));
+
         return _db.RunTriadDbCommand(async (db, token) =>
         {
-            var query = db.DrydockShip.AsNoTracking().AsQueryable();
-
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                var needle = search.Trim().ToLowerInvariant();
-                query = query.Where(s => s.ShipName.ToLower().Contains(needle)
-                    || s.CaptainName != null && s.CaptainName.ToLower().Contains(needle));
-            }
-
-            if (states is { Length: > 0 })
-                query = query.Where(s => states.Contains(s.State));
-
-            var total = await query.CountAsync(token);
-            var rows = await query
-                .OrderByDescending(s => s.UpdatedAt)
-                .Skip(Math.Max(0, page) * pageSize)
-                .Take(pageSize)
+            var berths = await db.DrydockBerth.AsNoTracking()
+                .Where(b => ids.Contains(b.OwnerUserId))
+                .OrderBy(b => b.BerthId)
                 .ToListAsync(token);
 
-            return (rows, total);
+            var ships = await db.DrydockShip.AsNoTracking()
+                .Where(s => ids.Contains(s.OwnerUserId)
+                    && (s.State == DrydockShipState.Stored || s.State == DrydockShipState.CheckedOut
+                        || s.State == DrydockShipState.InEscrow || s.State == DrydockShipState.Impounded))
+                .OrderBy(s => s.ShipName)
+                .ToListAsync(token);
+
+            return (berths, ships);
         }, ct);
     }
 

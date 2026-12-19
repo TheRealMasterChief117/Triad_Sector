@@ -775,7 +775,7 @@ public sealed partial class ShipyardSystem
     internal bool HasShipOut(Guid account)
     {
         var maxShips = _configManager.GetCVar(TriadCCVars.DrydockMaximumShipsOut);
-        return _retrievesInFlight.Contains(account) || CivilianShipsOut(account).Count >= maxShips;
+        return _retrievesInFlight.Contains(account) || maxShips > 0 && CivilianShipsOut(account).Count >= maxShips;
     }
 
     /// <summary>Refuses a purchase while the account has a ship out. Voucher purchases are exempt.</summary>

@@ -18,9 +18,9 @@ public sealed partial class DrydockBerthRow : PanelContainer
     // A row that picks a berth, black at rest with a yellow border when picked, as
     // SafetyDepositConsoleWindow draws its boxes. Hover and picked outrank the frames above while
     // they apply; the row's text still says escrow or incoming.
-    private static readonly StyleBoxFlat RestFrame = new() { BorderThickness = new Thickness(3), BorderColor = Color.FromHex("#333333"), BackgroundColor = DrydockText.RowBlack };
-    private static readonly StyleBoxFlat HoverFrame = new() { BorderThickness = new Thickness(3), BorderColor = Color.FromHex("#636363"), BackgroundColor = DrydockText.RowBlack };
-    private static readonly StyleBoxFlat SelectedFrame = new() { BorderThickness = new Thickness(3), BorderColor = DrydockText.SelectedBorder, BackgroundColor = DrydockText.RowBlack };
+    internal static readonly StyleBoxFlat RestFrame = new() { BorderThickness = new Thickness(3), BorderColor = Color.FromHex("#333333"), BackgroundColor = DrydockText.RowBlack };
+    internal static readonly StyleBoxFlat HoverFrame = new() { BorderThickness = new Thickness(3), BorderColor = Color.FromHex("#636363"), BackgroundColor = DrydockText.RowBlack };
+    internal static readonly StyleBoxFlat SelectedFrame = new() { BorderThickness = new Thickness(3), BorderColor = DrydockText.SelectedBorder, BackgroundColor = DrydockText.RowBlack };
 
     public int BerthId;
 

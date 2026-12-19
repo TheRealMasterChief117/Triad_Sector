@@ -33,13 +33,6 @@ public sealed partial class ShuttleRecordsSystem
         if (HasComp<DrydockInProgressComponent>(ship))
             return "shuttle-records-ship-storing";
 
-        if (HasComp<ShipSavingBlacklistComponent>(ship)
-            || !TryComp<ShuttleDeedComponent>(ship, out var shipDeed)
-            || shipDeed.PurchasedWithVoucher)
-        {
-            return "shuttle-records-ship-provisioned";
-        }
-
         // A deed to a ship that no longer exists is overwritten.
         if (TryComp<ShuttleDeedComponent>(card, out var cardDeed) && Exists(cardDeed.ShuttleUid))
             return "shuttle-records-card-has-deed";

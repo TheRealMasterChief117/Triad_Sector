@@ -1,7 +1,8 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Content.Server._Coyote.ShuttleCrewStatus;
+using Content.Shared._Mono.Ships.Components;
+using Content.Shared.Shuttles.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Containers;
@@ -34,20 +35,22 @@ public sealed partial class DrydockFidelitySystem
     /// </summary>
     private static readonly HashSet<string> UncomparableComponents = new()
     {
-        nameof(TransformComponent),         // parents and coordinates are remapped by the loader
-        nameof(MetaDataComponent),          // lifestage and pause time are load bookkeeping
-        nameof(PhysicsComponent),           // a stored ship is not moving at the speed it was
-        nameof(FixturesComponent),          // rebuilt from the prototype on load
-        nameof(JointComponent),             // docking joints are rebuilt, never serialized
-        nameof(MapGridComponent),           // chunk storage, compared by the engine's own tests
-        nameof(ContainerManagerComponent),  // membership is entity references, and every contained
-                                            // entity is visited in its own right by the walk
+        nameof(TransformComponent),
+        nameof(MetaDataComponent),
+        nameof(PhysicsComponent),
+        nameof(FixturesComponent),
+        nameof(JointComponent),
+        nameof(MapGridComponent),
+        nameof(ContainerManagerComponent),
         nameof(DrydockCapturedStateComponent),
         nameof(DrydockDamageSidecarComponent),
         nameof(DrydockPipeGasComponent),
         nameof(DrydockAppearanceComponent),
         nameof(DrydockInProgressComponent),
         nameof(DrydockIdentityComponent),
+        nameof(VesselComponent),
+        nameof(IFFComponent),
+        nameof(ShuttleCrewStatusComponent),
     };
 
     /// <summary>

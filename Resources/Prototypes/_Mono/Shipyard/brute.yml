@@ -4,20 +4,6 @@
 
 # Shuttle Notes:
 #
-- type: vessel
-  id: Brute
-  parent: BaseVessel
-  name: DIS Brute
-  description: What is essentially a heavy-class cargo freighter is being advertised by the DIS marketing department as a new wonder of cargo transportation. With quadruple the layer of walls to protect your precious cargo while drunk driving.
-  price: 77850
-  category: Cruiser
-  group: Shipyard
-  shuttlePath: /SharedMaps/_Mono/Shuttles/brute.yml
-  guidebookPage: null
-  class:
-  - Cargo
-  engine:
-  - Uranium
 
 - type: gameMap
   id: Brute
